@@ -39,6 +39,9 @@ final class Watch {
     String purchaseDate = "";            // texte libre, ex. 12/03/2025
     String purchasePrice = "";           // euros, texte libre
     String seller = "";
+    String saleDate = "";
+    String salePrice = "";
+    String buyer = "";
     String returnDate = "";     // retour de prêt/test, JJ/MM/AAAA
     String warrantyEnd = "";    // fin de garantie, JJ/MM/AAAA
     String serviceDate = "";    // prochaine révision, JJ/MM/AAAA
@@ -56,7 +59,8 @@ final class Watch {
         return t.isEmpty() ? "Montre sans nom" : t;
     }
 
-    double diameterMm() { return parseNumber(diameter); }
+    double diameterMm() { return parseNumber(diameter.split("[xX×]")[0]); }
+    boolean countsInWearStats() { return status.equals("Possédée") || status.equals("Au coffre/prêtée") || status.equals("Prêt/test") || status.equals("Prêt-test"); }
     double priceEuros() { return parseNumber(purchasePrice); }
 
     static double parseNumber(String s) {
@@ -77,7 +81,7 @@ final class Watch {
         o.put("diameter", diameter); o.put("lugToLug", lugToLug);
         o.put("thickness", thickness); o.put("lugWidth", lugWidth);
         o.put("purchaseDate", purchaseDate); o.put("purchasePrice", purchasePrice);
-        o.put("seller", seller); o.put("serial", serial); o.put("notes", notes);
+        o.put("seller", seller); o.put("saleDate", saleDate); o.put("salePrice", salePrice); o.put("buyer", buyer); o.put("serial", serial); o.put("notes", notes);
         o.put("returnDate", returnDate); o.put("warrantyEnd", warrantyEnd);
         o.put("serviceDate", serviceDate);
         o.put("photoUri", photoUri); o.put("docUri", docUri); o.put("docName", docName);
@@ -92,7 +96,7 @@ final class Watch {
         w.id = o.optString("id", w.id);
         w.brand = o.optString("brand"); w.model = o.optString("model");
         w.reference = o.optString("reference");
-        w.status = o.optString("status", "Possédée");
+        w.status = o.optString("status", "Possédée"); if (w.status.equals("Vendue")) w.status="Vendue/perdue"; if (w.status.equals("Prêt-test")) w.status="Prêt/test";
         w.movementType = o.optString("movementType", "À définir");
         w.calibre = o.optString("calibre");
         w.powerReserve = o.optString("powerReserve");
@@ -103,7 +107,7 @@ final class Watch {
         w.thickness = o.optString("thickness"); w.lugWidth = o.optString("lugWidth");
         w.purchaseDate = o.optString("purchaseDate");
         w.purchasePrice = o.optString("purchasePrice");
-        w.seller = o.optString("seller"); w.serial = o.optString("serial");
+        w.seller = o.optString("seller"); w.saleDate=o.optString("saleDate"); w.salePrice=o.optString("salePrice"); w.buyer=o.optString("buyer"); w.serial = o.optString("serial");
         w.returnDate = o.optString("returnDate");
         w.warrantyEnd = o.optString("warrantyEnd");
         w.serviceDate = o.optString("serviceDate");
@@ -193,6 +197,7 @@ final class BoxMove {
 final class TagDef {
     String name = "";
     int weekday = 0;
+    int moment = 1; // 1 matin, 2 soir
     TagDef() { }
     TagDef(String name) { this.name = name; }
 }
@@ -469,7 +474,7 @@ final class Store {
     JSONObject toJson() throws JSONException {
         JSONObject root = new JSONObject();
         root.put("app", "Watch Drawer");
-        root.put("version", 6);
+        root.put("version", 7);
         JSONArray arr = new JSONArray();
         for (Watch w : watches) arr.put(w.toJson());
         root.put("watches", arr);
@@ -512,7 +517,7 @@ final class Store {
         JSONArray tagArr = new JSONArray();
         for (TagDef t : tagBank) {
             JSONObject to = new JSONObject();
-            to.put("name", t.name); to.put("weekday", t.weekday);
+            to.put("name", t.name); to.put("weekday", t.weekday); to.put("moment", t.moment);
             tagArr.put(to);
         }
         root.put("tagBank", tagArr);
@@ -568,7 +573,7 @@ final class Store {
                 String n = normalizeTag(o.optString("name"));
                 if (!n.isEmpty() && tagDef(n) == null) {
                     TagDef t = new TagDef(n);
-                    t.weekday = Math.max(0, Math.min(7, o.optInt("weekday", 0)));
+                    t.weekday = Math.max(0, Math.min(7, o.optInt("weekday", 0))); t.moment = o.optInt("moment", 1) == 2 ? 2 : 1;
                     tagBank.add(t);
                 }
             }

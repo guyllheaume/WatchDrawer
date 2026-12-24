@@ -54,7 +54,7 @@ import java.util.Locale;
 import java.util.Map;
 
 /**
- * Watch Drawer alpha 1.0.0 — tiroir, fiche, calendrier, stats.
+ * Watch Drawer alpha 1.1.1 — tiroir, fiche, calendrier, stats.
  * UI 100 % programmatique, aucune dépendance, données 100 % locales.
  * Photos et documents référencés (URI persistante), jamais copiés.
  */
@@ -452,6 +452,8 @@ public class MainActivity extends Activity {
     private int lastInsetTop = -1, lastInsetBottom = -1;
     private int imeBottom = 0;
     private ScrollView currentScroll;
+    private final Map<String,Integer> scrollPositions = new HashMap<>();
+    private boolean preserveScroll = false;
     private LinearLayout currentScrollInner;
     private FrameLayout rootView;
 
@@ -747,6 +749,8 @@ public class MainActivity extends Activity {
 
     private void show(String target) {
         boolean tabChange = !target.equals(screen);
+        preserveScroll = !tabChange;
+        if (currentScroll != null) scrollPositions.put(screen, currentScroll.getScrollY());
         screen = target;
         if (!target.equals("fiche")) serialRevealed = false;
         content.removeAllViews();
@@ -905,6 +909,10 @@ public class MainActivity extends Activity {
         applyScrollPadding();
         sv.addView(inner, new ScrollView.LayoutParams(
                 ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT));
+        if (preserveScroll) {
+            int y = scrollPositions.getOrDefault(screen, 0);
+            sv.post(() -> sv.scrollTo(0, y));
+        }
         return sv;
     }
 
@@ -1512,7 +1520,7 @@ public class MainActivity extends Activity {
         LinearLayout page = column();
         page.addView(kicker("Watch Drawer"));
         page.addView(title(greeting()));
-        long loans = store.watches.stream().filter(w -> w.status.equals("Prêt-test")).count();
+        long loans = store.watches.stream().filter(w -> w.status.equals("Prêt/test")).count();
         page.addView(text(store.watches.size() + " pièces"
                 + (loans > 0 ? " · " + loans + " prêt" + (loans > 1 ? "s" : "") + " en cours" : ""),
                 13, TEXT2, false));
@@ -1534,6 +1542,8 @@ public class MainActivity extends Activity {
             if (morningDue || eveningDue) {
                 for (TagDef t : store.tagBank) {
                     if (t.weekday != dow) continue;
+                    if (t.moment == 2 && !eveningDue) continue;
+                    if (t.moment != 2 && !morningDue) continue;
                     LinearLayout banner = card(HERO, GOLD);
                     banner.addView(text("Aujourd’hui, c’est le jour du #" + t.name,
                             16, TEXT, true));
@@ -1691,7 +1701,7 @@ public class MainActivity extends Activity {
                 }
                 if (!w.status.equals("Possédée")) {
                     if (specs.length() > 0) specs.append(" · ");
-                    specs.append(w.status.equals("Prêt-test") ? "Prêt / test" : w.status);
+                    specs.append(w.status);
                 }
                 if (specs.length() > 0) infos.addView(text(specs.toString(), 12.5f, TEXT2, false));
                 infos.addView(text(lastWornLabel(w), 12.5f, GOLD, true));
@@ -1729,8 +1739,8 @@ public class MainActivity extends Activity {
                         cell.addView(model);
                     }
                     String meta = lastWornLabel(w);
-                    if (w.status.equals("Prêt-test")) meta = "Prêt / test · " + meta;
-                    if (w.status.equals("Vendue")) meta = "Vendue";
+                    if (w.status.equals("Prêt/test")) meta = "Prêt/test · " + meta;
+                    if (!w.status.equals("Possédée")) meta = w.status + " · " + meta;
                     TextView metaTv = text(meta, metaSize, GOLD, true);
                     metaTv.setSingleLine(true);
                     metaTv.setEllipsize(TextUtils.TruncateAt.END);
@@ -1927,6 +1937,62 @@ public class MainActivity extends Activity {
 
     // ---------- Écran Fiche montre ----------
 
+
+    private void accordion(LinearLayout page, String title, String summary,
+                           boolean open, View content) {
+        LinearLayout box = card(SURFACE, BORDER);
+        TextView head = text(title + (open ? "  ▾" : "  ▸")
+                + (summary.isEmpty() ? "" : "   " + summary), 15, TEXT, true);
+        box.addView(head);
+        content.setVisibility(open ? View.VISIBLE : View.GONE);
+        spacer(box, 6);
+        box.addView(content, matchWrap());
+        head.setOnClickListener(v -> {
+            boolean nowOpen = content.getVisibility() != View.VISIBLE;
+            content.setVisibility(nowOpen ? View.VISIBLE : View.GONE);
+            head.setText(tr(title) + (nowOpen ? "  ▾" : "  ▸")
+                    + (summary.isEmpty() ? "" : "   " + summary));
+        });
+        page.addView(box, matchWrap());
+        spacer(page, 10);
+    }
+
+    private LinearLayout ficheActionBar(Watch w) {
+        LinearLayout bar = new LinearLayout(this);
+        bar.setOrientation(LinearLayout.HORIZONTAL);
+        bar.setBackground(rounded(SURFACE, BORDER, 999));
+        bar.setPadding(dp(6), dp(6), dp(6), dp(6));
+        bar.setElevation(dp(6));
+        String[][] actions = {{"＋","Porter"},{"✎","Modifier"},{"#","Tags"},{"▦","Boîte"},{"▣","Doc"}};
+        for (String[] a : actions) {
+            String label = a[1];
+            LinearLayout item = column();
+            item.setGravity(Gravity.CENTER);
+            TextView icon = text(a[0], 17, GOLD, true);
+            icon.setGravity(Gravity.CENTER);
+            item.addView(icon);
+            TextView lab = text(label, 10.5f, TEXT, false);
+            lab.setGravity(Gravity.CENTER);
+            item.addView(lab);
+            item.setOnClickListener(v -> {
+                switch (label) {
+                    case "Porter":
+                        store.addToDay(LocalDate.now(), w.id); store.save();
+                        toast(w.title() + " portée aujourd’hui"); show("tiroir"); break;
+                    case "Modifier": editing = copyOf(w); show("edition"); break;
+                    case "Tags": editing = copyOf(w); focusField = "tags"; show("edition"); break;
+                    case "Boîte": chooseBoxForWatch(w); break;
+                    default:
+                        if (!w.docUri.isEmpty()) openUri(w.docUri); else pickWatchDoc(w.id);
+                        break;
+                }
+            });
+            bar.addView(item, new LinearLayout.LayoutParams(0,
+                    ViewGroup.LayoutParams.WRAP_CONTENT, 1f));
+        }
+        return bar;
+    }
+
     private View buildFiche() {
         Watch w = store.byId(selectedWatchId);
         if (w == null) return buildDrawer();
@@ -1936,28 +2002,19 @@ public class MainActivity extends Activity {
         back.setOnClickListener(v -> show("tiroir"));
         page.addView(back);
         spacer(page, 10);
-        page.addView(kicker(w.status.equals("Prêt-test") ? "Prêt / test" : w.status));
+        page.addView(kicker(w.status));
         page.addView(watchVisual(w, 210));
         spacer(page, 10);
         TextView name = text(w.title(), 26, TEXT, false);
         name.setTypeface(displayTypeface(false));
         page.addView(name);
-        StringBuilder sub = new StringBuilder();
-        if (!w.reference.isEmpty()) sub.append("Réf. ").append(w.reference);
-        if (!w.calibre.isEmpty()) {
-            if (sub.length() > 0) sub.append(" · ");
-            sub.append(w.calibre);
-        }
-        if (!w.movementType.equals("À définir")) {
-            if (sub.length() > 0) sub.append(" · ");
-            sub.append(w.movementType);
-        }
-        if (sub.length() > 0) page.addView(text(sub.toString(), 13, TEXT2, false));
+        LinearLayout actionBar = ficheActionBar(w);
+        page.addView(actionBar, matchWrap());
         spacer(page, 12);
 
         // Specs en grille 2 colonnes
         String[][] specs = {
-                {"Diamètre", mm(w.diameter)},
+                {w.diameter.contains("x") || w.diameter.contains("X") ? "Dimensions" : "Diamètre", mm(w.diameter)},
                 {"Cornes à cornes", mm(w.lugToLug)},
                 {"Épaisseur", mm(w.thickness)},
                 {"Entrecorne", mm(w.lugWidth)},
@@ -1970,6 +2027,9 @@ public class MainActivity extends Activity {
         };
         String[] specKeys = {"diameter", "lugToLug", "thickness", "lugWidth",
                 "movement", "powerReserve", "type", "nationality", "calibre", ""};
+        LinearLayout identityBox = column();
+        LinearLayout dimensionsBox = column();
+        LinearLayout movementBox = column();
         for (int i = 0; i < specs.length; i += 2) {
             LinearLayout row = new LinearLayout(this);
             row.setOrientation(LinearLayout.HORIZONTAL);
@@ -1990,8 +2050,13 @@ public class MainActivity extends Activity {
                 lp.setMargins(j == i ? 0 : dp(4), 0, j == i ? dp(4) : 0, dp(8));
                 row.addView(cell, lp);
             }
-            page.addView(row, matchWrap());
+            if (i < 4) dimensionsBox.addView(row, matchWrap());
+            else if (i < 8) movementBox.addView(row, matchWrap());
+            else identityBox.addView(row, matchWrap());
         }
+        accordion(page, "Identité", w.reference.isEmpty() ? w.status : "Réf. " + w.reference, true, identityBox);
+        accordion(page, "Dimensions", mm(w.diameter), false, dimensionsBox);
+        accordion(page, "Mouvement", w.movementType, false, movementBox);
 
         // Porté : semaine, mois, année, total, coût par porté
         LocalDate now = LocalDate.now();
@@ -2017,8 +2082,7 @@ public class MainActivity extends Activity {
             worn.addView(text("Coût par porté : dès le premier porté renseigné.",
                     13, TEXT2, false));
         }
-        page.addView(worn, matchWrap());
-        spacer(page, 10);
+        accordion(page, "Porté", "", false, worn);
 
         // Dates importantes à venir
         LinearLayout dates = card(SURFACE, BORDER);
@@ -2036,8 +2100,7 @@ public class MainActivity extends Activity {
                         soon ? GOLD : TEXT2, soon));
             }
         }
-        page.addView(dates, matchWrap());
-        spacer(page, 10);
+        accordion(page, "Dates importantes", "", false, dates);
 
         // Galerie : photos du jour de cette montre uniquement
         List<Map.Entry<LocalDate, String>> gallery = new ArrayList<>();
@@ -2090,8 +2153,7 @@ public class MainActivity extends Activity {
                 gal.addView(row, matchWrap());
             }
         }
-        page.addView(gal, matchWrap());
-        spacer(page, 10);
+        accordion(page, "Photos du jour", "", false, gal);
 
         // Achat & papiers
         LinearLayout papers = card(SURFACE, BORDER);
@@ -2101,6 +2163,10 @@ public class MainActivity extends Activity {
         papers.addView(text("Prix : " + (w.priceEuros() >= 0
                 ? String.format(loc(), "%,.0f €", w.priceEuros()) : "—"), 13.5f, TEXT2, false));
         if (!w.seller.isEmpty()) papers.addView(text("Vendeur : " + w.seller, 13.5f, TEXT2, false));
+        if (!w.saleDate.isEmpty()) papers.addView(text("Date de vente : " + w.saleDate, 13.5f, TEXT2, false));
+        if (!w.salePrice.isEmpty()) papers.addView(text("Prix de vente : " + w.salePrice + " €", 13.5f, TEXT2, false));
+        if (!w.buyer.isEmpty()) papers.addView(text("Acheteur : " + w.buyer, 13.5f, TEXT2, false));
+        if (!w.warrantyEnd.isEmpty()) papers.addView(text("Fin de garantie : " + w.warrantyEnd, 13.5f, TEXT2, false));
         TextView serial = text("N° de série : " + (w.serial.isEmpty() ? "—"
                 : serialRevealed ? w.serial : "••••••  (toucher pour révéler)"), 13.5f, TEXT2, false);
         serial.setOnClickListener(v -> { serialRevealed = !serialRevealed; show("fiche"); });
@@ -2117,8 +2183,7 @@ public class MainActivity extends Activity {
                 ? "Lier facture / document (sans copie)" : "Remplacer le document lié", false);
         linkDoc.setOnClickListener(v -> pickWatchDoc(w.id));
         papers.addView(linkDoc, matchWrap());
-        page.addView(papers, matchWrap());
-        spacer(page, 10);
+        accordion(page, "Achat / vente", w.saleDate.isEmpty() ? "" : "vendue " + w.saleDate, false, papers);
 
         if (!w.notes.isEmpty()) {
             LinearLayout notes = card(SURFACE, BORDER);
@@ -2136,70 +2201,28 @@ public class MainActivity extends Activity {
         tagsSection.addView(text("Boîte : "
                 + (w.boxId.isEmpty() ? "Sans boîte" : store.boxName(w.boxId))
                 + " · Précision : " + accuracySummary(w), 12.5f, TEXT2, false));
-        page.addView(tagsSection, matchWrap());
-        spacer(page, 12);
+        accordion(page, "Tags et notes", w.tags.isEmpty() ? "" : tagsLabel(w.tags), false, tagsSection);
 
-        // Planche A : pastilles icône + libellé, trois par ligne.
-        String[][] actions = {
-                {"＋", "Porter"}, {"✎", "Modifier"}, {"#", "Tags"},
-                {"▦", "Boîte"}, {"▣", "Document"},
-        };
-        for (int r = 0; r < actions.length; r += 3) {
-            LinearLayout row = new LinearLayout(this);
-            row.setOrientation(LinearLayout.HORIZONTAL);
-            for (int c = r; c < Math.min(r + 3, actions.length); c++) {
-                String label = actions[c][1];
-                LinearLayout pastille = column();
-                pastille.setGravity(Gravity.CENTER);
-                pastille.setPadding(dp(6), dp(12), dp(6), dp(12));
-                pastille.setBackground(rounded(label.equals("Porter") ? GOLD : SURFACE,
-                        BORDER, 18));
-                TextView icon = text(actions[c][0], 22,
-                        label.equals("Porter") ? GOLD_DARK : GOLD, true);
-                icon.setGravity(Gravity.CENTER);
-                pastille.addView(icon);
-                TextView lab = text(label, 13,
-                        label.equals("Porter") ? GOLD_DARK : TEXT, label.equals("Porter"));
-                lab.setGravity(Gravity.CENTER);
-                pastille.addView(lab);
-                pastille.setOnClickListener(v -> {
-                    switch (label) {
-                        case "Porter":
-                            store.addToDay(LocalDate.now(), w.id);
-                            store.save();
-                            toast(w.title() + " portée aujourd’hui");
-                            show("tiroir");
-                            break;
-                        case "Modifier":
-                            editing = copyOf(w);
-                            show("edition");
-                            break;
-                        case "Tags":
-                            editing = copyOf(w);
-                            focusField = "tags";
-                            show("edition");
-                            break;
-                        case "Boîte":
-                            chooseBoxForWatch(w);
-                            break;
-                        case "Document":
-                            if (!w.docUri.isEmpty()) openUri(w.docUri);
-                            else pickWatchDoc(w.id);
-                            break;
-                        default:
-                            show("precisionDetail");
-                            break;
-                    }
-                });
-                LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(0,
-                        ViewGroup.LayoutParams.WRAP_CONTENT, 1f);
-                lp.setMargins(dp(4), dp(4), dp(4), dp(4));
-                row.addView(pastille, lp);
-            }
-            page.addView(row, matchWrap());
-        }
-
-        return scroll(page);
+        ScrollView sv = scroll(page);
+        FrameLayout wrap = new FrameLayout(this);
+        wrap.addView(sv, new FrameLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT));
+        LinearLayout sticky = ficheActionBar(w);
+        sticky.setVisibility(View.GONE);
+        FrameLayout.LayoutParams stickyLp = new FrameLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT,
+                Gravity.TOP);
+        stickyLp.setMargins(dp(16), insetTop + dp(8), dp(16) + dp(52), 0);
+        wrap.addView(sticky, stickyLp);
+        sv.getViewTreeObserver().addOnScrollChangedListener(() -> {
+            int[] loc = new int[2];
+            actionBar.getLocationOnScreen(loc);
+            int[] rootLoc = new int[2];
+            wrap.getLocationOnScreen(rootLoc);
+            sticky.setVisibility(loc[1] - rootLoc[1] < insetTop + dp(8)
+                    ? View.VISIBLE : View.GONE);
+        });
+        return wrap;
     }
 
     private String mm(String v) { return v == null || v.trim().isEmpty() ? "—" : v.trim() + " mm"; }
@@ -2354,7 +2377,7 @@ public class MainActivity extends Activity {
     /** Nationalité : sélecteur de pays qui réagit à la frappe. */
     private void countryField(LinearLayout page, String value) {
         page.addView(text("Nationalités (séparées par ; ex. Royaume-Uni;Suisse)", 12, GOLD, true));
-        android.widget.AutoCompleteTextView ac = new android.widget.AutoCompleteTextView(this);
+        android.widget.MultiAutoCompleteTextView ac = new android.widget.MultiAutoCompleteTextView(this);
         ac.setText(value);
         ac.setTextColor(TEXT);
         ac.setTypeface(appTypeface(false));
@@ -2377,6 +2400,20 @@ public class MainActivity extends Activity {
             }
         };
         ac.setAdapter(adapter);
+        ac.setTokenizer(new android.widget.MultiAutoCompleteTextView.Tokenizer() {
+            public int findTokenStart(CharSequence text, int cursor) {
+                int i = cursor;
+                while (i > 0 && text.charAt(i - 1) != ';' && text.charAt(i - 1) != ',') i--;
+                while (i < cursor && text.charAt(i) == ' ') i++;
+                return i;
+            }
+            public int findTokenEnd(CharSequence text, int cursor) {
+                int i = cursor;
+                while (i < text.length() && text.charAt(i) != ';' && text.charAt(i) != ',') i++;
+                return i;
+            }
+            public CharSequence terminateToken(CharSequence text) { return text + ";"; }
+        });
         ac.setDropDownBackgroundDrawable(rounded(SURFACE, BORDER, 14));
         ac.setOnFocusChangeListener((v, hasFocus) -> {
             if (hasFocus && currentScroll != null) {
@@ -2421,7 +2458,7 @@ public class MainActivity extends Activity {
         field(page, "model", "Modèle", editing.model, false, false);
         field(page, "reference", "Référence", editing.reference, false, false);
         statusSpinner = spinner(page, "Statut",
-                new String[]{"Possédée", "Prêt-test", "Vendue"}, editing.status);
+                new String[]{"Possédée", "Vendue/perdue", "Au coffre/prêtée", "Prêt/test", "Wishlist"}, editing.status);
         movementSpinner = spinner(page, "Type de mouvement",
                 new String[]{"À définir", "Automatique", "Manuelle", "Quartz", "Solaire"},
                 editing.movementType);
@@ -2475,13 +2512,16 @@ public class MainActivity extends Activity {
                 ? editing.nationality : String.join("; ", editing.nationalities));
         field(page, "tags", "Tags (au kilomètre, séparés par ; ou , ex. titanium;solaire)",
                 String.join(", ", editing.tags), false, false);
-        field(page, "diameter", "Diamètre (mm)", editing.diameter, true, false);
+        field(page, "diameter", "Diamètre ou largeur x hauteur (mm, ex. 34x42)", editing.diameter, false, false);
         field(page, "lugToLug", "Cornes à cornes (mm)", editing.lugToLug, true, false);
         field(page, "thickness", "Épaisseur (mm)", editing.thickness, true, false);
         field(page, "lugWidth", "Entrecorne (mm)", editing.lugWidth, true, false);
         field(page, "purchaseDate", "Date d’achat (JJ/MM/AAAA)", editing.purchaseDate, false, false);
         field(page, "purchasePrice", "Prix d’achat (€)", editing.purchasePrice, true, false);
         field(page, "seller", "Vendeur", editing.seller, false, false);
+        field(page, "saleDate", "Date de vente (JJ/MM/AAAA)", editing.saleDate, false, false);
+        field(page, "salePrice", "Prix de vente (€)", editing.salePrice, true, false);
+        field(page, "buyer", "Acheteur", editing.buyer, false, false);
         field(page, "returnDate", "Date de retour prêt/test (JJ/MM/AAAA)", editing.returnDate, false, false);
         field(page, "warrantyEnd", "Fin de garantie (JJ/MM/AAAA)", editing.warrantyEnd, false, false);
         field(page, "serviceDate", "Prochaine révision (JJ/MM/AAAA)", editing.serviceDate, false, false);
@@ -2599,7 +2639,7 @@ public class MainActivity extends Activity {
         editing.lugWidth = valueOf("lugWidth");
         editing.purchaseDate = valueOf("purchaseDate");
         editing.purchasePrice = valueOf("purchasePrice");
-        editing.seller = valueOf("seller");
+        editing.seller = valueOf("seller"); editing.saleDate=valueOf("saleDate"); editing.salePrice=valueOf("salePrice"); editing.buyer=valueOf("buyer");
         editing.returnDate = valueOf("returnDate");
         editing.warrantyEnd = valueOf("warrantyEnd");
         editing.serviceDate = valueOf("serviceDate");
@@ -3162,7 +3202,7 @@ public class MainActivity extends Activity {
             if (!in) continue;
             for (WearEntry en : e.getValue().entries) {
                 Watch w = store.byId(en.watchId);
-                if (w != null) {
+                if (w != null && w.countsInWearStats()) {
                     entries.add(new java.util.AbstractMap.SimpleEntry<>(d, w));
                     entryShares.add(e.getValue().shareOf(en));
                 }
@@ -3374,7 +3414,7 @@ public class MainActivity extends Activity {
         // Elles prennent la poussière : général et par boîte
         {
             List<Watch> neglected = new ArrayList<>();
-            for (Watch w : store.watches) if (!w.status.equals("Vendue")) neglected.add(w);
+            for (Watch w : store.watches) if (w.countsInWearStats()) neglected.add(w);
             neglected.sort((a, b) -> {
                 LocalDate la = store.lastWorn(a.id), lb = store.lastWorn(b.id);
                 if (la == null && lb == null) return a.title().compareTo(b.title());
@@ -3439,7 +3479,7 @@ public class MainActivity extends Activity {
         Watch forgotten = null;
         long forgottenDays = -1;
         for (Watch w : store.watches) {
-            if (w.status.equals("Vendue")) continue;
+            if (!w.countsInWearStats()) continue;
             LocalDate last = store.lastWorn(w.id);
             long days = last == null ? Long.MAX_VALUE / 2
                     : ChronoUnit.DAYS.between(last, LocalDate.now());
@@ -3539,11 +3579,18 @@ public class MainActivity extends Activity {
                         for (WearDay day : store.wear.values()) {
                             for (WearEntry e : day.entries) e.tags.remove(tag.name);
                         }
+                        store.save(); show("reglages");
+                    } else if (which == 0) {
+                        tag.weekday = 0; store.save(); show("reglages");
                     } else {
                         tag.weekday = which;
+                        new Dlg().setTitle("#" + tag.name + " · rappel programmé")
+                                .setItems(new String[]{"Matin · " + reminderMorningTime,
+                                        "Soir · " + reminderEveningTime}, (d2, which2) -> {
+                                    tag.moment = which2 == 1 ? 2 : 1;
+                                    store.save(); show("reglages");
+                                }).show();
                     }
-                    store.save();
-                    show("reglages");
                 }).show();
     }
 
@@ -3945,13 +3992,31 @@ public class MainActivity extends Activity {
             spacer(tagsCard, 6);
         }
         String[] dayNames = {"", "lundi", "mardi", "mercredi", "jeudi", "vendredi", "samedi", "dimanche"};
+        LinearLayout chipRow = new LinearLayout(this);
+        chipRow.setOrientation(LinearLayout.HORIZONTAL);
+        int chipChars = 0;
         for (TagDef t : new ArrayList<>(store.tagBank)) {
-            Button tagBtn = button("#" + t.name + (t.weekday > 0
-                    ? " · rappel le " + dayNames[t.weekday] : " · sans rappel"), false);
-            tagBtn.setOnClickListener(v -> chooseTagWeekday(t));
-            tagsCard.addView(tagBtn, matchWrap());
-            spacer(tagsCard, 6);
+            String label = "#" + t.name + (t.weekday > 0
+                    ? " · " + dayNames[t.weekday].substring(0, 3) + ". "
+                    + (t.moment == 2 ? "soir" : "matin") : "");
+            if (chipChars > 0 && chipChars + label.length() > 34) {
+                tagsCard.addView(chipRow, matchWrap());
+                spacer(tagsCard, 6);
+                chipRow = new LinearLayout(this);
+                chipRow.setOrientation(LinearLayout.HORIZONTAL);
+                chipChars = 0;
+            }
+            TextView chip = text(label, 12.5f, t.weekday > 0 ? GOLD_DARK : TEXT, t.weekday > 0);
+            chip.setPadding(dp(10), dp(7), dp(10), dp(7));
+            chip.setBackground(rounded(t.weekday > 0 ? GOLD : SURFACE2, BORDER, 999));
+            chip.setOnClickListener(v -> chooseTagWeekday(t));
+            LinearLayout.LayoutParams clp = new LinearLayout.LayoutParams(
+                    ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT);
+            clp.setMargins(0, 0, dp(6), 0);
+            chipRow.addView(chip, clp);
+            chipChars += label.length() + 2;
         }
+        if (chipChars > 0) { tagsCard.addView(chipRow, matchWrap()); spacer(tagsCard, 6); }
         EditText newTagInput = new EditText(this);
         newTagInput.setHint(tr("Nouveaux tags, ex. TitaniumTuesday;lume"));
         newTagInput.setTextColor(TEXT);
@@ -4021,8 +4086,9 @@ public class MainActivity extends Activity {
             show("reglages");
         });
         tagsCard.addView(saveReminders, matchWrap());
-        page.addView(tagsCard, matchWrap());
-        spacer(page, 10);
+        long activeReminders = store.tagBank.stream().filter(t -> t.weekday > 0).count();
+        accordion(page, "Tags et rappels", activeReminders + " rappel(s) · matin "
+                + reminderMorningTime + " · soir " + reminderEveningTime, false, tagsCard);
 
         LinearLayout appearance = card(SURFACE, BORDER);
         appearance.addView(text("Apparence", 16, TEXT, true));
@@ -4109,7 +4175,7 @@ public class MainActivity extends Activity {
 
         LinearLayout backup = card(SURFACE, BORDER);
         backup.addView(text("Sauvegarde", 16, TEXT, true));
-        backup.addView(text("Exporte ta collection et ton journal en un fichier JSON. "
+        backup.addView(text("Exporte collection, journal, nom et tous tes réglages en un fichier JSON, photos exceptées. "
                 + "Les liens vers photos et documents pointent vers ce téléphone : "
                 + "sur un autre appareil, il faudra les relier.", 13, TEXT2, false));
         spacer(backup, 10);
@@ -4141,7 +4207,7 @@ public class MainActivity extends Activity {
 
         LinearLayout about = card(SURFACE, BORDER);
         about.addView(text("À propos", 16, TEXT, true));
-        about.addView(text("Watch Drawer alpha 1.0.0\n"
+        about.addView(text("Watch Drawer alpha 1.1.1\n"
                 + "Ton tiroir à montres, ton journal de porté, tes papiers.\n"
                 + "Précision longue durée par points de synchronisation, sans micro.\n"
                 + "Police EB Garamond, SIL Open Font License 1.1, licence incluse dans l’appli.",
@@ -4243,7 +4309,13 @@ public class MainActivity extends Activity {
             }
             case REQ_EXPORT: {
                 try (OutputStream out = getContentResolver().openOutputStream(uri)) {
-                    out.write(store.toJson().toString(2).getBytes(StandardCharsets.UTF_8));
+                    org.json.JSONObject root = store.toJson();
+                    org.json.JSONObject settings = new org.json.JSONObject();
+                    for (Map.Entry<String, ?> e : uiPrefs.getAll().entrySet()) {
+                        settings.put(e.getKey(), e.getValue());
+                    }
+                    root.put("settings", settings);
+                    out.write(root.toString(2).getBytes(StandardCharsets.UTF_8));
                     toast("Sauvegarde exportée");
                 } catch (Exception e) {
                     toast("Export impossible : " + e.getMessage());
@@ -4269,8 +4341,25 @@ public class MainActivity extends Activity {
                     StringBuilder sb = new StringBuilder();
                     String line;
                     while ((line = reader.readLine()) != null) sb.append(line);
-                    store.loadFromJson(new JSONObject(sb.toString()));
+                    org.json.JSONObject root = new JSONObject(sb.toString());
+                    store.loadFromJson(root);
                     store.save();
+                    org.json.JSONObject settings = root.optJSONObject("settings");
+                    if (settings != null) {
+                        SharedPreferences.Editor ed = uiPrefs.edit();
+                        java.util.Iterator<String> keys = settings.keys();
+                        while (keys.hasNext()) {
+                            String k = keys.next();
+                            Object v = settings.opt(k);
+                            if (v instanceof Boolean) ed.putBoolean(k, (Boolean) v);
+                            else if (v instanceof Number) ed.putInt(k, ((Number) v).intValue());
+                            else if (v != null) ed.putString(k, v.toString());
+                        }
+                        ed.apply();
+                        loadAppearance();
+                        applyPalette();
+                        if (rootView != null) rootView.setBackgroundColor(BG);
+                    }
                     thumbCache.clear();
                     toast("Sauvegarde importée : " + store.watches.size() + " montres");
                     show("tiroir");
