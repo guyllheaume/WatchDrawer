@@ -1,0 +1,16 @@
+<?xml version="1.0" encoding="utf-8"?>
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="108dp" android:height="108dp"
+    android:viewportWidth="108" android:viewportHeight="108">
+    <!-- A tiroir entrouvert + D cadran sombre minimal -->
+    <path android:fillColor="#241A12" android:strokeColor="#FFF7E8" android:strokeWidth="4"
+        android:pathData="M54,38 m-20,0 a20,20 0 1,0 40,0 a20,20 0 1,0 -40,0"/>
+    <path android:strokeColor="#FFF7E8" android:strokeWidth="3.5" android:strokeLineCap="round"
+        android:pathData="M54,38 L45.5,27 M54,38 L65.5,34.5"/>
+    <path android:fillColor="#D98A5F"
+        android:pathData="M54,35 m-3,0 a3,3 0 1,0 6,0 a3,3 0 1,0 -6,0"/>
+    <path android:fillColor="#37291B" android:strokeColor="#7A5C38" android:strokeWidth="3.5"
+        android:pathData="M28,52 h52 a8,8 0 0,1 8,8 v18 a8,8 0 0,1 -8,8 h-52 a8,8 0 0,1 -8,-8 v-18 a8,8 0 0,1 8,-8 z"/>
+    <path android:fillColor="#D98A5F"
+        android:pathData="M44.5,65.5 h19 a3.5,3.5 0 0,1 0,7 h-19 a3.5,3.5 0 0,1 0,-7 z"/>
+</vector>
