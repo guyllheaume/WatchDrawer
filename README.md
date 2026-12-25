@@ -8,6 +8,12 @@ accuracy measurements on their own phone.
 
 No account. No cloud. No tracking. **Zero Android permissions.**
 
+## Screenshots
+
+<p><img src="screenshots/icon.png" width="96" alt="Watch Drawer icon"></p>
+
+<img src="screenshots/01-drawer.jpg" width="220" alt="Drawer"> <img src="screenshots/02-boxes.jpg" width="220" alt="Boxes"> <img src="screenshots/03-calendar.jpg" width="220" alt="Calendar"> <img src="screenshots/04-stats.jpg" width="220" alt="Stats"> <img src="screenshots/05-accuracy.jpg" width="220" alt="Accuracy">
+
 ## Features
 
 - Watch collection with dimensions, movement, power reserve, types,

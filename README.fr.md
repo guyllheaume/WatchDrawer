@@ -37,3 +37,9 @@ GPL-3.0. EB Garamond sous SIL Open Font License 1.1.
 **Mises à jour avec Obtainium.** Installe [Obtainium](https://obtainium.imranr.dev/), touche le badge ci-dessous (ou Ajouter une appli et colle l'adresse de ce dépôt), et les nouvelles versions signées te seront proposées en mise à jour, directement depuis GitHub. Sans store ni compte.
 
 [![Add to Obtainium](https://img.shields.io/badge/Add_to_Obtainium-6750A3?style=for-the-badge)](https://apps.obtainium.imranr.dev/redirect?r=obtainium://add/https://github.com/guyllheaume/WatchDrawer)
+
+## Captures
+
+<p><img src="screenshots/icon.png" width="96" alt="Watch Drawer icon"></p>
+
+<img src="screenshots/01-drawer.jpg" width="220" alt="Drawer"> <img src="screenshots/02-boxes.jpg" width="220" alt="Boxes"> <img src="screenshots/03-calendar.jpg" width="220" alt="Calendar"> <img src="screenshots/04-stats.jpg" width="220" alt="Stats"> <img src="screenshots/05-accuracy.jpg" width="220" alt="Accuracy">
