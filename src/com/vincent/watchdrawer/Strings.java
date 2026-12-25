@@ -168,7 +168,7 @@ final class Strings {
             {"100 % local, 100 % privé", "100% local, 100% private"},
             {"Aucun compte, aucun cloud, aucune permission réseau. Ta collection, tes numéros de série et ton journal de porté restent sur ce téléphone. Les photos et factures sont référencées depuis ta galerie et tes fichiers, jamais copiées.",
              "No account, no cloud, no network permission. Your collection, serial numbers and wear journal stay on this phone. Photos and invoices are referenced from your gallery and files, never copied."},
-            {"Sauvegarde", "Backup"}, {"Sauvegarde automatique", "Automatic backup"}, {"Quotidienne", "Daily"}, {"Hebdomadaire", "Weekly"}, {"Jamais", "Never"}, {"Écrite dans le dossier de l’appli sur le téléphone, sans permission. L’export manuel reste la copie à garder ailleurs.", "Written to the app folder on the phone, no permission needed. Manual export remains the copy to keep elsewhere."},
+            {"Sauvegarde", "Backup"}, {"Sauvegarde automatique", "Automatic backup"}, {"Quotidienne", "Daily"}, {"Hebdo", "Weekly"}, {"Jamais", "Never"}, {"Écrite dans le dossier de l’appli sur le téléphone, sans permission. L’export manuel reste la copie à garder ailleurs.", "Written to the app folder on the phone, no permission needed. Manual export remains the copy to keep elsewhere."},
             {"Exporte ta collection et ton journal en un fichier JSON. Les liens vers photos et documents pointent vers ce téléphone : sur un autre appareil, il faudra les relier.",
              "Export your collection and journal as a JSON file. Photo and document links point to this phone: on another device, they will need relinking."},
             {"Exporter la sauvegarde", "Export backup"},
@@ -223,7 +223,7 @@ final class Strings {
         {"Date de vente (JJ/MM/AAAA)", "Sale date (DD/MM/YYYY)"},
         {"Prix de vente (€)", "Sale price (€)"}, {"Acheteur", "Buyer"},
         {"Achat/vente", "Purchase / sale"}, {"Dimensions", "Dimensions"},
-        {"Tous les tags", "All tags"}, {"Proportion de la journée", "Share of the day"},
+        {"Tous les tags", "All tags"}, {"Filtre par tag", "Filter by tag"}, {"ET", "AND"}, {"OU", "OR"}, {"ET : tous les tags sélectionnés. OU : au moins un.", "AND: all selected tags. OR: at least one."}, {"Effacer", "Clear"}, {"Appliquer", "Apply"}, {"Rien avec ce filtre", "Nothing with this filter"}, {"Proportion de la journée", "Share of the day"},
         {"Par pas de 5 %. Les suivantes se rééquilibrent pour rester à 100 %.", "In 5% steps. The following ones rebalance to stay at 100%."},
         {"＋ Tags du jour", "＋ Today's tags"}, {"Tags du jour", "Today's tags"},
         {"Repris des tags de la montre, ajustables pour ce jour seulement.", "Taken from the watch's tags, adjustable for this day only."},
@@ -370,6 +370,8 @@ final class Strings {
                 "$1 — $2, not worn for $3 d");
         out = out.replaceAll("^(.+) — aucune montre$", "$1 — no watch");
         out = out.replace("Mécanique ", "Mechanical ");
+        out = out.replaceAll("^Filtre par tag · ([0-9]+) \\((ET|OU)\\)$", "Filter by tag · $1 ($2)");
+        out = out.replace("(ET)", "(AND)").replace("(OU)", "(OR)");
 
         out = out.replaceAll("([0-9.]+) jours", "$1 days");
         out = out.replaceAll("^([0-9]+) % de la journée$", "$1% of the day");

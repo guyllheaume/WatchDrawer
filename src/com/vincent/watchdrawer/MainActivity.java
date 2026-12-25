@@ -54,7 +54,7 @@ import java.util.Locale;
 import java.util.Map;
 
 /**
- * Watch Drawer alpha 1.2.3 — tiroir, fiche, calendrier, stats.
+ * Watch Drawer alpha 1.2.5 — tiroir, fiche, calendrier, stats.
  * UI 100 % programmatique, aucune dépendance, données 100 % locales.
  * Photos et documents référencés (URI persistante), jamais copiés.
  */
@@ -72,7 +72,7 @@ public class MainActivity extends Activity {
 
     // {nom, fond, surface, surface2, bordure, menu, héros}
     static final Object[][] BG_OPTIONS = {
-            {"Havane", 0xFF2A1A10, 0xFF402A1A, 0xFF4A3120, 0xFF8A5F36, 0xFF342114, 0xFF503622},
+            {"Havane", 0xFF2E1B0F, 0xFF452C18, 0xFF50341E, 0xFF96663A, 0xFF382214, 0xFF573A22},
             {"Charbon", 0xFF141210, 0xFF241F19, 0xFF2E2820, 0xFF6B583D, 0xFF1D1A16, 0xFF3D3222},
             {"Bleu nuit", 0xFF101722, 0xFF1B2637, 0xFF22314A, 0xFF40536E, 0xFF16202F, 0xFF24344E},
             {"Vert bouteille", 0xFF122019, 0xFF1D3026, 0xFF243B2E, 0xFF42604E, 0xFF182820, 0xFF2A4436},
@@ -105,7 +105,8 @@ public class MainActivity extends Activity {
     private String userName = "";   // nom affiché dans la salutation
     private boolean reminderMorningOn = true, reminderEveningOn = true;
     private String reminderMorningTime = "08:00", reminderEveningTime = "20:00";
-    private String calendarTagFilter = ""; // tag filtré dans le calendrier, "" = tous
+    private final java.util.Set<String> calendarTagFilters = new java.util.HashSet<>();
+    private boolean calendarTagAnd = true;
     private Typeface garamond, garamondBold, garamondItalic;
     private String focusField = ""; // champ à caler à l’ouverture de l’édition
     private int lightBgIndex = 1;   // 0 blanc naturel, 1 coquille d’œuf
@@ -224,6 +225,11 @@ public class MainActivity extends Activity {
         fab.addView(icon, new FrameLayout.LayoutParams(
                 ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT));
         fab.setOnClickListener(v -> action.run());
+        fab.setOnApplyWindowInsetsListener((v, insets) -> {
+            int ime = insets.getInsets(android.view.WindowInsets.Type.ime()).bottom;
+            v.setTranslationY(ime > 0 ? -ime : 0);
+            return insets;
+        });
         return fab;
     }
 
@@ -1063,7 +1069,16 @@ public class MainActivity extends Activity {
             tv.setPadding(0, dp(8), 0, dp(8));
             if (on) tv.setBackground(rounded(GOLD, 0, 999));
             final int idx = i;
-            tv.setOnClickListener(v -> onPick.accept(idx));
+            tv.setOnClickListener(v -> {
+                for (int j = 0; j < bar.getChildCount(); j++) {
+                    TextView c = (TextView) bar.getChildAt(j);
+                    boolean sel = j == idx;
+                    c.setTextColor(sel ? GOLD_DARK : TEXT2);
+                    c.setTypeface(appTypeface(sel));
+                    c.setBackground(sel ? rounded(GOLD, 0, 999) : null);
+                }
+                onPick.accept(idx);
+            });
             bar.addView(tv, new LinearLayout.LayoutParams(0,
                     ViewGroup.LayoutParams.WRAP_CONTENT, 1f));
         }
@@ -2724,10 +2739,60 @@ public class MainActivity extends Activity {
 
     // ---------- Écran Calendrier ----------
 
+    private void chooseCalendarTagFilter() {
+        LinearLayout box = column();
+        box.addView(segmented(new String[]{"ET", "OU"}, calendarTagAnd ? 0 : 1, idx -> {
+            calendarTagAnd = idx == 0;
+        }), matchWrap());
+        spacer(box, 6);
+        box.addView(text("ET : tous les tags sélectionnés. OU : au moins un.", 12.5f, TEXT2, false));
+        spacer(box, 10);
+        LinearLayout row = new LinearLayout(this);
+        row.setOrientation(LinearLayout.HORIZONTAL);
+        int chars = 0;
+        for (TagDef t : store.tagBank) {
+            String lab = "#" + t.name;
+            if (chars > 0 && chars + lab.length() > 30) {
+                box.addView(row, matchWrap()); spacer(box, 6);
+                row = new LinearLayout(this); row.setOrientation(LinearLayout.HORIZONTAL); chars = 0;
+            }
+            boolean on = calendarTagFilters.contains(t.name);
+            TextView c = text(lab, 13, on ? GOLD_DARK : TEXT, on);
+            c.setPadding(dp(12), dp(8), dp(12), dp(8));
+            c.setBackground(rounded(on ? GOLD : SURFACE2, BORDER, 999));
+            c.setOnClickListener(v -> {
+                if (calendarTagFilters.contains(t.name)) calendarTagFilters.remove(t.name);
+                else calendarTagFilters.add(t.name);
+                boolean now = calendarTagFilters.contains(t.name);
+                c.setTextColor(now ? GOLD_DARK : TEXT);
+                c.setBackground(rounded(now ? GOLD : SURFACE2, BORDER, 999));
+            });
+            LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(
+                    ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT);
+            lp.setMargins(0, 0, dp(6), 0);
+            row.addView(c, lp);
+            chars += lab.length() + 2;
+        }
+        if (chars > 0) box.addView(row, matchWrap());
+        new Dlg().setTitle("Filtre par tag").setView(box)
+                .setNegativeButton("Effacer", (d, w) -> {
+                    calendarTagFilters.clear(); show("calendrier");
+                })
+                .setPositiveButton("Appliquer", (d, w) -> show("calendrier"))
+                .show();
+    }
+
+    private boolean entryMatchesTags(WearEntry e) {
+        if (calendarTagFilters.isEmpty()) return true;
+        if (calendarTagAnd) return e.tags.containsAll(calendarTagFilters);
+        for (String t : calendarTagFilters) if (e.tags.contains(t)) return true;
+        return false;
+    }
+
     private WearEntry matchingEntry(WearDay wd) {
         if (wd == null) return null;
-        if (calendarTagFilter.isEmpty()) return wd.first();
-        for (WearEntry e : wd.entries) if (e.tags.contains(calendarTagFilter)) return e;
+        if (calendarTagFilters.isEmpty()) return wd.first();
+        for (WearEntry e : wd.entries) if (entryMatchesTags(e)) return e;
         return null;
     }
 
@@ -2776,36 +2841,19 @@ public class MainActivity extends Activity {
                 }), matchWrap());
         spacer(page, 10);
         if (!store.tagBank.isEmpty()) {
-            android.widget.HorizontalScrollView tagScroll =
-                    new android.widget.HorizontalScrollView(this);
-            tagScroll.setHorizontalScrollBarEnabled(false);
-            LinearLayout tagRow = new LinearLayout(this);
-            tagRow.setOrientation(LinearLayout.HORIZONTAL);
-            List<String> filters = new ArrayList<>();
-            filters.add("");
-            for (TagDef t : store.tagBank) filters.add(t.name);
-            for (String f : filters) {
-                boolean on = calendarTagFilter.equals(f);
-                TextView chip = text(f.isEmpty() ? "Tous les tags" : "#" + f,
-                        13, on ? GOLD_DARK : TEXT2, on);
-                chip.setGravity(Gravity.CENTER);
-                chip.setPadding(dp(14), dp(8), dp(14), dp(8));
-                chip.setBackground(rounded(on ? GOLD : SURFACE, BORDER, 999));
-                chip.setOnClickListener(v -> {
-                    calendarTagFilter = f;
-                    show("calendrier");
-                });
-                LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(
-                        ViewGroup.LayoutParams.WRAP_CONTENT,
-                        ViewGroup.LayoutParams.WRAP_CONTENT);
-                lp.setMargins(0, 0, dp(8), 0);
-                tagRow.addView(chip, lp);
-            }
-            tagScroll.addView(tagRow);
-            page.addView(tagScroll, matchWrap());
+            String label = calendarTagFilters.isEmpty() ? "Filtre par tag"
+                    : "Filtre par tag · " + calendarTagFilters.size() + " ("
+                    + (calendarTagAnd ? "ET" : "OU") + ")";
+            TextView chip = text(label, 13,
+                    calendarTagFilters.isEmpty() ? TEXT2 : GOLD_DARK,
+                    !calendarTagFilters.isEmpty());
+            chip.setGravity(Gravity.CENTER);
+            chip.setPadding(dp(16), dp(9), dp(16), dp(9));
+            chip.setBackground(rounded(calendarTagFilters.isEmpty() ? SURFACE : GOLD, BORDER, 999));
+            chip.setOnClickListener(v -> chooseCalendarTagFilter());
+            page.addView(chip, matchWrap());
             spacer(page, 12);
         }
-
         if (calendarWeekMode) {
             String[] dow = english()
                     ? new String[]{"Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday", "Sunday"}
@@ -2828,22 +2876,20 @@ public class MainActivity extends Activity {
                 } else {
                     StringBuilder names = new StringBuilder();
                     for (WearEntry e : wd.entries) {
-                        if (!calendarTagFilter.isEmpty()
-                                && !e.tags.contains(calendarTagFilter)) continue;
+                        if (!entryMatchesTags(e)) continue;
                         Watch w = store.byId(e.watchId);
                         if (w == null) continue;
                         if (names.length() > 0) names.append("  ·  ");
                         names.append(w.title());
                     }
                     infos.addView(text(names.length() > 0 ? names.toString()
-                            : "Rien avec #" + calendarTagFilter, 13, GOLD, true));
+                            : "Rien avec ce filtre", 13, GOLD, true));
                 }
                 rowCard.addView(infos, new LinearLayout.LayoutParams(0,
                         ViewGroup.LayoutParams.WRAP_CONTENT, 1f));
                 if (wd != null) {
                     for (WearEntry e : wd.entries) {
-                        if (!calendarTagFilter.isEmpty()
-                                && !e.tags.contains(calendarTagFilter)) continue;
+                        if (!entryMatchesTags(e)) continue;
                         Watch w = store.byId(e.watchId);
                         if (w == null) continue;
                         Bitmap bmp = loadThumb(e.photoUri.isEmpty() ? w.photoUri : e.photoUri);
@@ -3725,11 +3771,13 @@ public class MainActivity extends Activity {
             @Override public View getView(int pos, View convert, ViewGroup parent) {
                 TextView tv = (TextView) super.getView(pos, convert, parent);
                 tv.setTextColor(TEXT);
+                tv.setTypeface(appTypeface(false));
                 return tv;
             }
             @Override public View getDropDownView(int pos, View convert, ViewGroup parent) {
                 TextView tv = (TextView) super.getDropDownView(pos, convert, parent);
                 tv.setTextColor(TEXT);
+                tv.setTypeface(appTypeface(false));
                 tv.setBackgroundColor(SURFACE);
                 tv.setPadding(dp(14), dp(12), dp(14), dp(12));
                 return tv;
@@ -4269,7 +4317,7 @@ public class MainActivity extends Activity {
         spacer(backup, 12);
         backup.addView(text("Sauvegarde automatique", 14, TEXT, true));
         spacer(backup, 6);
-        backup.addView(segmented(new String[]{"Quotidienne", "Hebdomadaire", "Jamais"},
+        backup.addView(segmented(new String[]{"Quotidienne", "Hebdo", "Jamais"},
                 uiPrefs.getInt("autoBackupMode", 2), idx -> {
                     uiPrefs.edit().putInt("autoBackupMode", idx)
                             .putLong("autoBackupLast", 0).apply();
@@ -4283,7 +4331,7 @@ public class MainActivity extends Activity {
 
         LinearLayout about = card(SURFACE, BORDER);
         about.addView(text("À propos", 16, TEXT, true));
-        about.addView(text("Watch Drawer alpha 1.2.3\n"
+        about.addView(text("Watch Drawer alpha 1.2.5\n"
                 + "Ton tiroir à montres, ton journal de porté, tes papiers.\n"
                 + "Précision longue durée par points de synchronisation, sans micro.\n"
                 + "Police EB Garamond, SIL Open Font License 1.1, licence incluse dans l’appli.",
