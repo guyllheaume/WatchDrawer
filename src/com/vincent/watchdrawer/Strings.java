@@ -168,7 +168,7 @@ final class Strings {
             {"100 % local, 100 % privé", "100% local, 100% private"},
             {"Aucun compte, aucun cloud, aucune permission réseau. Ta collection, tes numéros de série et ton journal de porté restent sur ce téléphone. Les photos et factures sont référencées depuis ta galerie et tes fichiers, jamais copiées.",
              "No account, no cloud, no network permission. Your collection, serial numbers and wear journal stay on this phone. Photos and invoices are referenced from your gallery and files, never copied."},
-            {"Sauvegarde", "Backup"},
+            {"Sauvegarde", "Backup"}, {"Sauvegarde automatique", "Automatic backup"}, {"Quotidienne", "Daily"}, {"Hebdomadaire", "Weekly"}, {"Jamais", "Never"}, {"Écrite dans le dossier de l’appli sur le téléphone, sans permission. L’export manuel reste la copie à garder ailleurs.", "Written to the app folder on the phone, no permission needed. Manual export remains the copy to keep elsewhere."},
             {"Exporte ta collection et ton journal en un fichier JSON. Les liens vers photos et documents pointent vers ce téléphone : sur un autre appareil, il faudra les relier.",
              "Export your collection and journal as a JSON file. Photo and document links point to this phone: on another device, they will need relinking."},
             {"Exporter la sauvegarde", "Export backup"},
@@ -194,6 +194,75 @@ final class Strings {
         {"Fond en thème clair, secondaire en thème sombre.", "Background in light theme, secondary in dark theme."},
         {"Proportion de la journée, par pas de 5 %. Les suivantes se rééquilibrent pour rester à 100 %.", "Share of the day, in 5% steps. The following ones rebalance to stay at 100%."},
         {"Part des journées sur la période", "Share of days over the period"},
+
+        {"Porter", "Wear"}, {"Modifier", "Edit"}, {"Types (combinables)", "Types (combinable)"},
+        {"Squelette", "Skeleton"}, {"aucune mesure", "no measurement"},
+        {"1 point, à vérifier", "1 point, to check"},
+        {"Reviens dans un jour ou plus, inscris l’heure affichée et tape TOP au passage exact.", "Come back in a day or more, enter the displayed time and tap TOP at the exact moment."},
+        {"Les points actuels restent dans l’historique. Le prochain point repartira d’une série neuve.", "Current points stay in the history. The next point will start a fresh series."},
+        {"Allemagne", "Germany"}, {"Argentine", "Argentina"}, {"Australie", "Australia"},
+        {"Autriche", "Austria"}, {"Belgique", "Belgium"}, {"Brésil", "Brazil"}, {"Chine", "China"},
+        {"Corée du Sud", "South Korea"}, {"Danemark", "Denmark"}, {"Espagne", "Spain"},
+        {"États-Unis", "United States"}, {"Finlande", "Finland"}, {"Inde", "India"},
+        {"Irlande", "Ireland"}, {"Italie", "Italy"}, {"Japon", "Japan"}, {"Mexique", "Mexico"},
+        {"Norvège", "Norway"}, {"Nouvelle-Zélande", "New Zealand"}, {"Pays-Bas", "Netherlands"},
+        {"Pologne", "Poland"}, {"Royaume-Uni", "United Kingdom"}, {"Russie", "Russia"},
+        {"Singapour", "Singapore"}, {"Suède", "Sweden"}, {"Suisse", "Switzerland"},
+        {"Taïwan", "Taiwan"}, {"Thaïlande", "Thailand"}, {"Turquie", "Turkey"},
+        {"Émirats arabes unis", "United Arab Emirates"},
+
+        {"Précision", "Accuracy"}, {"‹  Précision", "‹  Accuracy"},
+        {"Aucune montre ne porte encore ce tag.", "No watch carries this tag yet."},
+        {"C’est noté", "Got it"}, {"Identité", "Identity"}, {"Tags et notes", "Tags and notes"},
+        {"Aucun tag pour cette montre.", "No tag for this watch."},
+        {"Nationalités (séparées par ; ex. Royaume-Uni;Suisse)", "Nationalities (separated by ; e.g. United Kingdom;Switzerland)"},
+        {"Au coffre/prêtée", "In safe / loaned"}, {"Vendue/perdue", "Sold / lost"},
+        {"Autre type (séparés par ; ou ,)", "Other type (separated by ; or ,)"},
+        {"Tags (au kilomètre, séparés par ; ou , ex. titanium;solaire)", "Tags (as many as you like, separated by ; or , e.g. titanium;solar)"},
+        {"Diamètre ou largeur x hauteur (mm, ex. 34x42)", "Diameter or width x height (mm, e.g. 34x42)"},
+        {"Date de vente (JJ/MM/AAAA)", "Sale date (DD/MM/YYYY)"},
+        {"Prix de vente (€)", "Sale price (€)"}, {"Acheteur", "Buyer"},
+        {"Achat/vente", "Purchase / sale"}, {"Dimensions", "Dimensions"},
+        {"Tous les tags", "All tags"}, {"Proportion de la journée", "Share of the day"},
+        {"Par pas de 5 %. Les suivantes se rééquilibrent pour rester à 100 %.", "In 5% steps. The following ones rebalance to stay at 100%."},
+        {"＋ Tags du jour", "＋ Today's tags"}, {"Tags du jour", "Today's tags"},
+        {"Repris des tags de la montre, ajustables pour ce jour seulement.", "Taken from the watch's tags, adjustable for this day only."},
+        {"Nouveaux tags, ex. lume;pluie;bureau", "New tags, e.g. lume;rain;office"},
+        {"Par tag", "By tag"}, {"Journées pondérées portant chaque tag sur la période.", "Weighted days carrying each tag over the period."},
+        {"Sans rappel", "No reminder"}, {"Supprimer le tag", "Delete tag"},
+        {"Lundi", "Monday"}, {"Mardi", "Tuesday"}, {"Mercredi", "Wednesday"}, {"Jeudi", "Thursday"},
+        {"Vendredi", "Friday"}, {"Samedi", "Saturday"}, {"Dimanche", "Sunday"},
+        {"Matin", "Morning"}, {"Soir", "Evening"}, {"matin", "morning"}, {"soir", "evening"},
+        {"Précision longue durée", "Long-term accuracy"}, {"Heure réelle", "Real time"},
+        {"Pour régler ta montre à la seconde, ici même.", "To set your watch to the second, right here."},
+        {"Nouveau point TOP", "New TOP point"}, {"Montre concernée", "Watch"},
+        {"Aucune montre", "No watch"}, {"Date affichée (JJ/MM/AAAA)", "Displayed date (DD/MM/YYYY)"},
+        {"Heure affichée par la montre (HH:MM:SS)", "Time displayed by the watch (HH:MM:SS)"},
+        {"Note (portée, repos cadran en haut…)", "Note (worn, resting dial up…)"},
+        {"Date illisible, format JJ/MM/AAAA", "Unreadable date, format DD/MM/YYYY"},
+        {"Heure illisible, format HH:MM:SS", "Unreadable time, format HH:MM:SS"},
+        {"Par montre", "By watch"}, {"Dérive de la série", "Series drift"},
+        {"Point de départ enregistré", "Starting point saved"},
+        {"Nouveau point de départ", "New starting point"}, {"Nouveau point", "New point"},
+        {"Point enregistré", "Point saved"}, {"Points de la série", "Series points"},
+        {"Supprimer le dernier point", "Delete last point"},
+        {"Remise à l’heure · nouvelle série", "Reset time · new series"},
+        {"Nouvelle série ?", "New series?"}, {"Le prochain point repartira d’une série neuve.", "The next point will start a fresh series."},
+        {"Nouvelle série", "New series"}, {"Tags et rappels", "Tags and reminders"},
+        {"Ajouter le tag", "Add tag"}, {"Écris un tag d’abord", "Write a tag first"},
+        {"Nouveaux tags, ex. TitaniumTuesday;lume", "New tags, e.g. TitaniumTuesday;lume"},
+        {"Rappel du matin", "Morning reminder"}, {"Rappel du soir", "Evening reminder"},
+        {"Activé", "On"}, {"Désactivé", "Off"}, {"Enregistrer les heures", "Save times"},
+        {"Rappels enregistrés", "Reminders saved"}, {"Montre sans nom", "Unnamed watch"},
+        {"Prix d’achat divisé par les portés de la période, plafonné au prix d’achat. Meilleur en haut, pire en bas.", "Purchase price divided by wears in the period, capped at the purchase price. Best at the top, worst at the bottom."},
+        {"Choisis la montre, inscris l’heure qu’elle va afficher, puis tape TOP au passage exact. La mesure ira dans ses stats.", "Choose the watch, enter the time it is about to display, then tap TOP at the exact moment. The measurement goes into its stats."},
+        {"Inscris l’heure que la montre va afficher, puis tape TOP au moment exact où elle l’affiche. Le temps écoulé entre les points est calculé automatiquement.", "Enter the time the watch is about to display, then tap TOP at the exact moment it shows it. Elapsed time between points is computed automatically."},
+        {"Banque de hashtags : #titanium, #solaire, #lume… Touche un tag pour lui donner un jour de rappel, ex. Titanium Tuesday. Rappel local sur l’accueil, aucune notification.", "Hashtag bank: #titanium, #solar, #lume… Tap a tag to give it a reminder day and moment, e.g. Titanium Tuesday. Local home-screen reminder, no notification."},
+        {"Aucun tag pour l’instant. Ajoute-en un ci-dessous, ou depuis la fiche d’une montre.", "No tag yet. Add one below, or from a watch page."},
+        {"Exporte collection, journal, nom et tous tes réglages en un fichier JSON, photos exceptées. Les liens vers photos et documents pointent vers ce téléphone : sur un autre appareil, il faudra les relier.", "Export collection, journal, name and all your settings as a JSON file, photos excepted. Photo and document links point to this phone: on another device, they will need relinking."},
+        {"Précision longue durée par points de synchronisation, sans micro.\\n", "Long-term accuracy by synchronisation points, no microphone.\\n"},
+        {"Coche les montres portées. La proportion de chacune se règle ensuite dans la fiche du jour, quand la journée est connue.", "Tick the watches worn. Each one's share is set afterwards in the day sheet, once the day is known."},
+        {"La fiche et son historique de porté seront retirés du tiroir. Tes photos et documents d’origine ne sont pas touchés.", "The page and its wear history will be removed from the drawer. Your original photos and documents are untouched."},
     };
         for (String[] p : pairs) EN.put(p[0], p[1]);
     }
@@ -301,6 +370,55 @@ final class Strings {
                 "$1 — $2, not worn for $3 d");
         out = out.replaceAll("^(.+) — aucune montre$", "$1 — no watch");
         out = out.replace("Mécanique ", "Mechanical ");
+
+        out = out.replaceAll("([0-9.]+) jours", "$1 days");
+        out = out.replaceAll("^([0-9]+) % de la journée$", "$1% of the day");
+        out = out.replace(" · Sans boîte", " · No box");
+        out = out.replaceAll("^([0-9]+)\\. Montre (.+)$", "$1. Watch $2");
+        out = out.replaceAll("^(#[^ ]+) · (lun|mar|mer|jeu|ven|sam|dim)\\. (matin|soir)$", "$1 · $2 $3");
+        out = out.replace(" · lun morning", " · Mon morning").replace(" · mar morning", " · Tue morning")
+                .replace(" · mer morning", " · Wed morning").replace(" · jeu morning", " · Thu morning")
+                .replace(" · ven morning", " · Fri morning").replace(" · sam morning", " · Sat morning")
+                .replace(" · dim morning", " · Sun morning")
+                .replace(" · lun evening", " · Mon evening").replace(" · mar evening", " · Tue evening")
+                .replace(" · mer evening", " · Wed evening").replace(" · jeu evening", " · Thu evening")
+                .replace(" · ven evening", " · Fri evening").replace(" · sam evening", " · Sat evening")
+                .replace(" · dim evening", " · Sun evening");
+        out = out.replace("Watch Drawer alpha ", "Watch Drawer ");
+        out = out.replace("Ton tiroir à montres, ton journal de porté, tes papiers.", "Your watch drawer, your wear journal, your papers.");
+        out = out.replace("Précision longue durée par points de synchronisation, sans micro.", "Long-term accuracy by synchronisation points, no microphone.");
+        out = out.replace("Police EB Garamond, SIL Open Font License 1.1, licence incluse dans l’appli.", "EB Garamond font, SIL Open Font License 1.1, licence included in the app.");
+        out = out.replace("Possédée", "Owned").replace("Automatique", "Automatic")
+                .replace("Manuelle", "Manual").replace("Solaire", "Solar")
+                .replace("Vendue/perdue", "Sold / lost").replace("Au coffre/prêtée", "In safe / loaned")
+                .replace("Prêt/test", "Loan/test");
+
+        out = out.replaceAll("^Aujourd’hui, c’est le jour du #(.+)$", "Today is #$1 day");
+        out = out.replaceAll("^Part des journées sur la période \\(([0-9.]+) jour\\(s\\) pondérés selon la proportion de chaque montre\\)\\.$", "Share of days over the period ($1 weighted day(s), by each watch's share).");
+        out = out.replaceAll("^Mécanique : (.+) \\(dont ([0-9.]+) auto, ([0-9.]+) manuelle\\)$", "Mechanical: $1 (incl. $2 auto, $3 manual)");
+        out = out.replaceAll("^Quartz : (.+) \\(dont ([0-9.]+) solaire\\)$", "Quartz: $1 (incl. $2 solar)");
+        out = out.replaceAll("([0-9.]+) jour\\(s\\)", "$1 day(s)");
+        out = out.replaceAll("([0-9.]+) montre\\(s\\)", "$1 watch(es)");
+        out = out.replace(" / porté", " / wear");
+        out = out.replaceAll("^(.+) — ([0-9.]+) day\\(s\\) · ([0-9.]+) watch\\(es\\)(.*)$", "$1 — $2 day(s) · $3 watch(es)$4");
+        out = out.replaceAll("^Tags du jour : (.+)$", "Today's tags: $1");
+        out = out.replaceAll("^Rien avec #(.+)$", "Nothing with #$1");
+        out = out.replaceAll("^(.+) · rappel programmé$", "$1 · programmed reminder");
+        out = out.replaceAll("^(.+) · jour de rappel$", "$1 · reminder day");
+        out = out.replaceAll("^Matin · (.+)$", "Morning · $1");
+        out = out.replaceAll("^Soir · (.+)$", "Evening · $1");
+        out = out.replaceAll("^([0-9]+) rappel\\(s\\) · matin (.+) · soir (.+)$", "$1 reminder(s) · morning $2 · evening $3");
+        out = out.replaceAll("^Point enregistré pour (.+)$", "Point saved for $1");
+        out = out.replaceAll("^Séries précédentes : ([0-9]+) point\\(s\\) conservé\\(s\\) dans l’historique et l’export\\.$", "Previous series: $1 point(s) kept in history and export.");
+        out = out.replaceAll("^Sur ([0-9.]+) jour\\(s\\), ([0-9]+) point\\(s\\)\\. Dernier intervalle : (.+)\\.$", "Over $1 day(s), $2 point(s). Last interval: $3.");
+        out = out.replace(" · écart ", " · offset ");
+        out = out.replaceAll("([+-][0-9.]+) s / jour", "$1 s / day");
+        out = out.replaceAll("^Date de vente : (.+)$", "Sale date: $1");
+        out = out.replaceAll("^Prix de vente : (.+)$", "Sale price: $1");
+        out = out.replaceAll("^Fin de garantie : (.+)$", "Warranty end: $1");
+        out = out.replaceAll("^Acheteur : (.+)$", "Buyer: $1");
+        out = out.replace(" · Précision : ", " · Accuracy: ");
+        out = out.replaceAll("^([0-9]+) · (.+?) · (Best|Worst) — ([0-9.]+) day\\(s\\) · (.+) / wear$", "$1 · $2 · $3 — $4 day(s) · $5 / wear");
         return out;
     }
 }

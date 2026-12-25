@@ -54,7 +54,7 @@ import java.util.Locale;
 import java.util.Map;
 
 /**
- * Watch Drawer alpha 1.1.1 — tiroir, fiche, calendrier, stats.
+ * Watch Drawer alpha 1.2.3 — tiroir, fiche, calendrier, stats.
  * UI 100 % programmatique, aucune dépendance, données 100 % locales.
  * Photos et documents référencés (URI persistante), jamais copiés.
  */
@@ -72,7 +72,7 @@ public class MainActivity extends Activity {
 
     // {nom, fond, surface, surface2, bordure, menu, héros}
     static final Object[][] BG_OPTIONS = {
-            {"Havane", 0xFF241A12, 0xFF37291B, 0xFF3E2E1F, 0xFF7A5C38, 0xFF2E2115, 0xFF453322},
+            {"Havane", 0xFF2A1A10, 0xFF402A1A, 0xFF4A3120, 0xFF8A5F36, 0xFF342114, 0xFF503622},
             {"Charbon", 0xFF141210, 0xFF241F19, 0xFF2E2820, 0xFF6B583D, 0xFF1D1A16, 0xFF3D3222},
             {"Bleu nuit", 0xFF101722, 0xFF1B2637, 0xFF22314A, 0xFF40536E, 0xFF16202F, 0xFF24344E},
             {"Vert bouteille", 0xFF122019, 0xFF1D3026, 0xFF243B2E, 0xFF42604E, 0xFF182820, 0xFF2A4436},
@@ -296,6 +296,35 @@ public class MainActivity extends Activity {
             handleRow.addView(handle, new LinearLayout.LayoutParams(dp(52), dp(5)));
             sheet.addView(handleRow, matchWrap());
             spacer(sheet, 12);
+            // Poignée glissable : tirer vers le bas rabat la fenêtre.
+            handleRow.setPadding(0, dp(6), 0, dp(6));
+            handleRow.setOnTouchListener(new View.OnTouchListener() {
+                private float startY;
+                @Override public boolean onTouch(View v, android.view.MotionEvent e) {
+                    switch (e.getActionMasked()) {
+                        case android.view.MotionEvent.ACTION_DOWN:
+                            startY = e.getRawY();
+                            sheet.animate().cancel();
+                            return true;
+                        case android.view.MotionEvent.ACTION_MOVE:
+                            float dy = Math.max(0, e.getRawY() - startY);
+                            sheet.setTranslationY(dy);
+                            return true;
+                        case android.view.MotionEvent.ACTION_UP:
+                        case android.view.MotionEvent.ACTION_CANCEL:
+                            if (sheet.getTranslationY() > dp(110)) {
+                                close();
+                            } else {
+                                sheet.animate().translationY(0).setDuration(180)
+                                        .setInterpolator(new android.view.animation.DecelerateInterpolator())
+                                        .start();
+                            }
+                            return true;
+                        default:
+                            return false;
+                    }
+                }
+            });
             if (titleText != null) {
                 TextView t = text(titleText, 21, TEXT, false);
                 t.setTypeface(displayTypeface(false));
@@ -623,11 +652,36 @@ public class MainActivity extends Activity {
 
     private final Map<String, Bitmap> thumbCache = new HashMap<>();
 
+
+    private void maybeAutoBackup() {
+        try {
+            int mode = uiPrefs.getInt("autoBackupMode", 2); // 0 daily, 1 weekly, 2 never
+            if (mode == 2) return;
+            long last = uiPrefs.getLong("autoBackupLast", 0);
+            long interval = mode == 0 ? 86400000L : 7L * 86400000L;
+            if (System.currentTimeMillis() - last < interval) return;
+            java.io.File dir = getExternalFilesDir(null);
+            if (dir == null) return;
+            org.json.JSONObject root = store.toJson();
+            org.json.JSONObject settings = new org.json.JSONObject();
+            for (Map.Entry<String, ?> e : uiPrefs.getAll().entrySet()) {
+                settings.put(e.getKey(), e.getValue());
+            }
+            root.put("settings", settings);
+            try (java.io.FileOutputStream out = new java.io.FileOutputStream(
+                    new java.io.File(dir, "watch-drawer-auto-backup.json"))) {
+                out.write(root.toString(2).getBytes(StandardCharsets.UTF_8));
+            }
+            uiPrefs.edit().putLong("autoBackupLast", System.currentTimeMillis()).apply();
+        } catch (Exception ignored) { }
+    }
+
     @Override
     protected void onCreate(Bundle savedInstanceState) {
         super.onCreate(savedInstanceState);
         store = new Store(this);
         loadAppearance();
+        maybeAutoBackup();
 
         rootView = new FrameLayout(this);
         rootView.setBackgroundColor(BG);
@@ -1941,8 +1995,8 @@ public class MainActivity extends Activity {
     private void accordion(LinearLayout page, String title, String summary,
                            boolean open, View content) {
         LinearLayout box = card(SURFACE, BORDER);
-        TextView head = text(title + (open ? "  ▾" : "  ▸")
-                + (summary.isEmpty() ? "" : "   " + summary), 15, TEXT, true);
+        TextView head = text(tr(title) + (open ? "  ▾" : "  ▸")
+                + (summary.isEmpty() ? "" : "   " + tr(summary)), 15, TEXT, true);
         box.addView(head);
         content.setVisibility(open ? View.VISIBLE : View.GONE);
         spacer(box, 6);
@@ -1951,7 +2005,7 @@ public class MainActivity extends Activity {
             boolean nowOpen = content.getVisibility() != View.VISIBLE;
             content.setVisibility(nowOpen ? View.VISIBLE : View.GONE);
             head.setText(tr(title) + (nowOpen ? "  ▾" : "  ▸")
-                    + (summary.isEmpty() ? "" : "   " + summary));
+                    + (summary.isEmpty() ? "" : "   " + tr(summary)));
         });
         page.addView(box, matchWrap());
         spacer(page, 10);
@@ -2374,6 +2428,16 @@ public class MainActivity extends Activity {
             "Émirats arabes unis"
     };
 
+    static final String[] COUNTRIES_EN = {
+            "Germany", "Argentina", "Australia", "Austria", "Belgium", "Brazil",
+            "Canada", "China", "South Korea", "Denmark", "Spain", "United States",
+            "Finland", "France", "Hong Kong", "India", "Ireland", "Italy", "Japan",
+            "Luxembourg", "Mexico", "Monaco", "Norway", "New Zealand",
+            "Netherlands", "Poland", "Portugal", "United Kingdom", "Russia", "Singapore",
+            "Sweden", "Switzerland", "Taiwan", "Thailand", "Turkey", "Ukraine",
+            "United Arab Emirates"
+    };
+
     /** Nationalité : sélecteur de pays qui réagit à la frappe. */
     private void countryField(LinearLayout page, String value) {
         page.addView(text("Nationalités (séparées par ; ex. Royaume-Uni;Suisse)", 12, GOLD, true));
@@ -2387,7 +2451,7 @@ public class MainActivity extends Activity {
         ac.setPadding(dp(12), dp(10), dp(12), dp(10));
         ac.setThreshold(1);
         ArrayAdapter<String> adapter = new ArrayAdapter<String>(this,
-                android.R.layout.simple_dropdown_item_1line, COUNTRIES) {
+                android.R.layout.simple_dropdown_item_1line, english() ? COUNTRIES_EN : COUNTRIES) {
             @Override public View getView(int pos, View convert, ViewGroup parent) {
                 TextView tv = (TextView) super.getView(pos, convert, parent);
                 tv.setTextColor(TEXT);
@@ -4151,7 +4215,7 @@ public class MainActivity extends Activity {
         zoomBar.setProgress((zoomPct - 85) / 5);
         zoomBar.setOnSeekBarChangeListener(new SeekBar.OnSeekBarChangeListener() {
             @Override public void onProgressChanged(SeekBar bar, int progress, boolean fromUser) {
-                zoomLabel.setText("Zoom d’interface · " + (85 + progress * 5) + " %");
+                zoomLabel.setText(tr("Zoom d’interface · " + (85 + progress * 5) + " %"));
             }
             @Override public void onStartTrackingTouch(SeekBar bar) { }
             @Override public void onStopTrackingTouch(SeekBar bar) {
@@ -4202,12 +4266,24 @@ public class MainActivity extends Activity {
                 })
                 .show());
         backup.addView(importBtn, matchWrap());
+        spacer(backup, 12);
+        backup.addView(text("Sauvegarde automatique", 14, TEXT, true));
+        spacer(backup, 6);
+        backup.addView(segmented(new String[]{"Quotidienne", "Hebdomadaire", "Jamais"},
+                uiPrefs.getInt("autoBackupMode", 2), idx -> {
+                    uiPrefs.edit().putInt("autoBackupMode", idx)
+                            .putLong("autoBackupLast", 0).apply();
+                    maybeAutoBackup();
+                    show("reglages");
+                }), matchWrap());
+        backup.addView(text("Écrite dans le dossier de l’appli sur le téléphone, sans permission. "
+                + "L’export manuel reste la copie à garder ailleurs.", 12, TEXT2, false));
         page.addView(backup, matchWrap());
         spacer(page, 10);
 
         LinearLayout about = card(SURFACE, BORDER);
         about.addView(text("À propos", 16, TEXT, true));
-        about.addView(text("Watch Drawer alpha 1.1.1\n"
+        about.addView(text("Watch Drawer alpha 1.2.3\n"
                 + "Ton tiroir à montres, ton journal de porté, tes papiers.\n"
                 + "Précision longue durée par points de synchronisation, sans micro.\n"
                 + "Police EB Garamond, SIL Open Font License 1.1, licence incluse dans l’appli.",
