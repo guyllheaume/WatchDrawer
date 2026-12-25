@@ -59,3 +59,6 @@ perfect, but it is stable, light and respectful of your privacy.
 
 GPL-3.0. EB Garamond is bundled under the SIL Open Font License 1.1,
 with its licence included in the app.
+**Updates with Obtainium.** Install [Obtainium](https://obtainium.imranr.dev/), tap the badge below (or Add App and paste this repository URL), and new signed releases will be offered as updates, straight from GitHub. No store, no account.
+
+[![Add to Obtainium](https://img.shields.io/badge/Add_to_Obtainium-6750A3?style=for-the-badge)](https://apps.obtainium.imranr.dev/redirect?r=obtainium://add/https://github.com/guyllheaume/WatchDrawer)
