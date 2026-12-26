@@ -55,7 +55,7 @@ import java.util.Locale;
 import java.util.Map;
 
 /**
- * Watch Drawer alpha 1.3.1 — tiroir, fiche, calendrier, stats.
+ * Watch Drawer alpha 1.3.3 — tiroir, fiche, calendrier, stats.
  * UI 100 % programmatique, aucune dépendance, données 100 % locales.
  * Photos et documents référencés (URI persistante), jamais copiés.
  */
@@ -77,6 +77,7 @@ public class MainActivity extends Activity {
             {"Charbon", 0xFF141210, 0xFF241F19, 0xFF2E2820, 0xFF6B583D, 0xFF1D1A16, 0xFF3D3222},
             {"Bleu nuit", 0xFF101722, 0xFF1B2637, 0xFF22314A, 0xFF40536E, 0xFF16202F, 0xFF24344E},
             {"Vert bouteille", 0xFF122019, 0xFF1D3026, 0xFF243B2E, 0xFF42604E, 0xFF182820, 0xFF2A4436},
+            {"Copper", 0xFF33190D, 0xFF4E2A16, 0xFF5C341E, 0xFFC47B4A, 0xFF3E2010, 0xFF6B3E22},
     };
     static final Object[][] ACCENT_OPTIONS = {
             {"Champagne", 0xFFE0C184},
@@ -88,7 +89,7 @@ public class MainActivity extends Activity {
 
     static final Object[][] LIGHT_BG_OPTIONS = {
             {"Blanc naturel", 0xFFFAF7F0, 0xFFFFFDF8, 0xFFF1EADC, 0xFFFBF4E3},
-            {"Coquille d’œuf", 0xFFF3E9D2, 0xFFFBF4E3, 0xFFEADFC2, 0xFFFAF7F0},
+            {"Coquille d’œuf", 0xFFEBD9B4, 0xFFF6EAD0, 0xFFE2CFA3, 0xFFF3E9D2},
     };
     // Encre et cadres du thème clair : les quatre matières des fonds sombres.
     static final Object[][] INK_OPTIONS = {
@@ -96,6 +97,7 @@ public class MainActivity extends Activity {
             {"Charbon", 0xFF26231F},
             {"Bleu nuit", 0xFF1D2C44},
             {"Vert bouteille", 0xFF1F3A2E},
+            {"Copper", 0xFF6B3418},
     };
 
     private SharedPreferences uiPrefs;
@@ -909,6 +911,7 @@ public class MainActivity extends Activity {
         tv.setTextSize(size * zoom());
         tv.setTextColor(color);
         tv.setTypeface(appTypeface(bold));
+        tv.setTextScaleX(1.05f); // graisse +5 %, système comme Garamond
         if (fontMode == 1) tv.setTextSize(size * zoom() * 1.08f); // Garamond paraît petite
         return tv;
     }
@@ -3215,6 +3218,16 @@ public class MainActivity extends Activity {
         box.addView(text("Repris des tags de la montre, ajustables pour ce jour seulement.",
                 12.5f, TEXT2, false));
         spacer(box, 8);
+        EditText newTag = new EditText(this);
+        newTag.setHint(tr("Nouveaux tags, ex. lume;pluie;bureau"));
+        newTag.setTextColor(TEXT);
+        newTag.setHintTextColor(TEXT2);
+        newTag.setTypeface(appTypeface(false));
+        newTag.setBackground(rounded(SURFACE, BORDER, 12));
+        newTag.setPadding(dp(12), dp(10), dp(12), dp(10));
+        newTag.setSingleLine(true);
+        box.addView(newTag, matchWrap());
+        spacer(box, 8);
         List<String> names = new ArrayList<>();
         for (TagDef t : store.tagBank) names.add(t.name);
         boolean[] checked = new boolean[names.size()];
@@ -3246,15 +3259,6 @@ public class MainActivity extends Activity {
             box.addView(row, matchWrap());
             spacer(box, 6);
         }
-        EditText newTag = new EditText(this);
-        newTag.setHint(tr("Nouveaux tags, ex. lume;pluie;bureau"));
-        newTag.setTextColor(TEXT);
-        newTag.setHintTextColor(TEXT2);
-        newTag.setTypeface(appTypeface(false));
-        newTag.setBackground(rounded(SURFACE, BORDER, 12));
-        newTag.setPadding(dp(12), dp(10), dp(12), dp(10));
-        newTag.setSingleLine(true);
-        box.addView(newTag, matchWrap());
         ScrollView scrollBox = new ScrollView(this);
         scrollBox.addView(box);
         new Dlg().setTitle("Tags du jour")
@@ -3440,6 +3444,44 @@ public class MainActivity extends Activity {
         rebuild[0].run();
         new Dlg().setTitle("Stats affichées").setView(box)
                 .setPositiveButton("Appliquer", (d, w) -> show("stats")).show();
+    }
+
+    /** Ligne de stat : seul le nom de la montre est graissé, pour contraster. */
+    private TextView statLine(String prefix, String name, String suffix, float size, int color) {
+        TextView tv = text("", size, color, false);
+        android.text.SpannableString span =
+                new android.text.SpannableString(tr(prefix + name + suffix));
+        String full = span.toString();
+        int start = full.indexOf(name);
+        if (start >= 0) {
+            span.setSpan(new android.text.style.StyleSpan(android.graphics.Typeface.BOLD),
+                    start, start + name.length(), android.text.Spanned.SPAN_EXCLUSIVE_EXCLUSIVE);
+        }
+        tv.setText(span);
+        return tv;
+    }
+
+    private void showWatchMini(Watch w) {
+        LinearLayout box = column();
+        box.addView(watchVisual(w, 170), matchWrap());
+        spacer(box, 10);
+        box.addView(text(w.title(), 20, TEXT, true));
+        StringBuilder sb = new StringBuilder();
+        if (!w.reference.isEmpty()) sb.append("Réf. ").append(w.reference);
+        if (!w.yearEdition.isEmpty()) sb.append(sb.length() > 0 ? " · " : "").append(w.yearEdition);
+        sb.append(sb.length() > 0 ? " · " : "").append(w.status);
+        box.addView(text(sb.toString(), 13, TEXT2, false));
+        spacer(box, 6);
+        box.addView(text(w.movementType
+                + (w.calibre.isEmpty() ? "" : " · " + w.calibre)
+                + (w.diameter.isEmpty() ? "" : " · " + mm(w.diameter))
+                + (w.waterResistance.isEmpty() ? "" : " · " + w.waterResistance), 13.5f, TEXT, false));
+        box.addView(text("Portés : " + fmtDays(store.wearDays(w.id)) + " jours", 13.5f, GOLD, true));
+        new Dlg().setTitle("Mini fiche").setView(box)
+                .setNegativeButton("Fermer", null)
+                .setPositiveButton("Ouvrir la fiche", (d, x) -> {
+                    selectedWatchId = w.id; show("fiche");
+                }).show();
     }
 
     private View buildStats() {
@@ -3655,6 +3697,13 @@ public class MainActivity extends Activity {
             List<Integer> pieValues = new ArrayList<>();
             for (Watch w : sorted) pieValues.add((int) Math.round(perWatch.getOrDefault(w.id, 0.0) * 10));
             PieView pie = new PieView(this, pieValues, SURFACE);
+            pie.setOnTouchListener((v, ev) -> {
+                if (ev.getAction() == MotionEvent.ACTION_UP) {
+                    int idx = pie.sliceAt(ev.getX(), ev.getY());
+                    if (idx >= 0 && idx < sorted.size()) showWatchMini(sorted.get(idx));
+                }
+                return true;
+            });
             rotCard.addView(pie, new LinearLayout.LayoutParams(
                     ViewGroup.LayoutParams.MATCH_PARENT, dp(210)));
             spacer(rotCard, 10);
@@ -3671,8 +3720,11 @@ public class MainActivity extends Activity {
                 dot.setBackground(g);
                 line.addView(dot, new LinearLayout.LayoutParams(dp(14), dp(14)));
                 spacerH(line, 10);
-                line.addView(text(w.title(), 13.5f, TEXT, false),
+                TextView nameTv = text(w.title(), 13.5f, TEXT, true);
+                nameTv.setOnClickListener(v -> showWatchMini(w));
+                line.addView(nameTv,
                         new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f));
+                line.setOnClickListener(v -> showWatchMini(w));
                 line.addView(text(fmtDays(n) + " j · " + pct(n, total), 13, GOLD, true));
                 rotCard.addView(line, matchWrap());
                 spacer(rotCard, 5);
@@ -3702,10 +3754,12 @@ public class MainActivity extends Activity {
                     double n = perWatch.getOrDefault(w.id, 0.0);
                     String badge = ranked.size() > 1 && i == 0 ? " · Meilleur"
                             : ranked.size() > 1 && i == ranked.size() - 1 ? " · Pire" : "";
-                    costCard.addView(text((i + 1) + " · " + w.title() + badge + " — " + fmtDays(n)
-                            + " jour(s) · " + String.format(loc(), "%,.2f €",
-                            costPerWear(w.priceEuros(), n)) + " / porté",
-                            13.5f, i == 0 ? GOLD : TEXT, i == 0));
+                    TextView costLine = statLine((i + 1) + " · ", w.title(),
+                            badge + " — " + fmtDays(n) + " jour(s) · "
+                            + String.format(loc(), "%,.2f €", costPerWear(w.priceEuros(), n))
+                            + " / porté", 13.5f, i == 0 ? GOLD : TEXT);
+                    costLine.setOnClickListener(v -> showWatchMini(w));
+                    costCard.addView(costLine);
                     spacer(costCard, 5);
                 }
             }
@@ -3747,7 +3801,12 @@ public class MainActivity extends Activity {
                     if (n > 0) line.append(" · ").append(String.format(loc(), "%,.2f € / porté",
                             costPerWear(boxPrice, n)));
                 }
-                boxCard.addView(text(line.toString(), 13.5f, TEXT, false));
+                TextView boxLine = statLine("", label, line.toString().substring(label.length()),
+                        13.5f, TEXT);
+                if (!id.isEmpty()) {
+                    boxLine.setOnClickListener(v -> { selectedBoxId = id; show("boite"); });
+                }
+                boxCard.addView(boxLine);
                 spacer(boxCard, 5);
             }
             statCards.put("box", boxCard);
@@ -3810,8 +3869,10 @@ public class MainActivity extends Activity {
                 String when = last == null ? "jamais portée"
                         : "pas portée depuis " + ChronoUnit.DAYS.between(last, LocalDate.now()) + " j";
                 String where = w.boxId.isEmpty() ? "Sans boîte" : store.boxName(w.boxId);
-                neglectCard.addView(text(shown + ". " + w.title() + " — " + when + " · " + where,
-                        13.5f, shown == 1 ? GOLD : TEXT, shown == 1));
+                TextView dustLine = statLine(shown + ". ", w.title(),
+                        " — " + when + " · " + where, 13.5f, shown == 1 ? GOLD : TEXT);
+                dustLine.setOnClickListener(v -> showWatchMini(w));
+                neglectCard.addView(dustLine);
                 spacer(neglectCard, 5);
             }
             if (!store.boxes.isEmpty()) {
@@ -3837,9 +3898,11 @@ public class MainActivity extends Activity {
                         String when = last == null ? "jamais portée"
                                 : "pas portée depuis "
                                         + ChronoUnit.DAYS.between(last, LocalDate.now()) + " j";
-                        neglectCard.addView(text(label + " — " + worst.title() + ", " + when
-                                + (never > 0 ? " · " + never + " jamais portée(s)" : ""),
-                                13, TEXT, false));
+                        TextView worstLine = statLine(label + " — ", worst.title(),
+                                ", " + when + (never > 0 ? " · " + never + " jamais portée(s)" : ""),
+                                13, TEXT);
+                        { Watch fw = worst; worstLine.setOnClickListener(v -> showWatchMini(fw)); }
+                        neglectCard.addView(worstLine);
                     }
                     spacer(neglectCard, 4);
                 }
@@ -4601,7 +4664,7 @@ public class MainActivity extends Activity {
 
         LinearLayout about = card(SURFACE, BORDER);
         about.addView(text("À propos", 16, TEXT, true));
-        about.addView(text("Watch Drawer alpha 1.3.1\n"
+        about.addView(text("Watch Drawer alpha 1.3.3\n"
                 + "Ton tiroir à montres, ton journal de porté, tes papiers.\n"
                 + "Précision longue durée par points de synchronisation, sans micro.\n"
                 + "Police EB Garamond, SIL Open Font License 1.1, licence incluse dans l’appli.",

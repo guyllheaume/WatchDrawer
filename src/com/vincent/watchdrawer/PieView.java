@@ -25,6 +25,26 @@ final class PieView extends View {
         this.holeColor = holeColor;
     }
 
+    int sliceAt(float x, float y) {
+        int total = 0;
+        for (int v : values) total += v;
+        if (total == 0) return -1;
+        double dx = x - getWidth() / 2.0, dy = y - getHeight() / 2.0;
+        double dist = Math.hypot(dx, dy);
+        float size = Math.min(getWidth(), getHeight());
+        if (dist < size * 0.30f || dist > size / 2f) return -1;
+        double angle = Math.toDegrees(Math.atan2(dy, dx)) + 90;
+        if (angle < 0) angle += 360;
+        float start = 0;
+        for (int i = 0; i < values.size(); i++) {
+            if (values.get(i) == 0) continue;
+            float sweep = values.get(i) * 360f / total;
+            if (angle >= start && angle < start + sweep) return i;
+            start += sweep;
+        }
+        return -1;
+    }
+
     @Override
     protected void onDraw(Canvas c) {
         super.onDraw(c);

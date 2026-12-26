@@ -141,7 +141,7 @@ final class Strings {
             {"Les photos du jour restent dans ta galerie : l’appli les référence, elle ne les copie pas.",
              "Daily photos stay in your gallery: the app references them, it does not copy them."},
             {"Fiche du jour", "Day sheet"}, {"Montres portées", "Watches worn"},
-            {"Rotation", "Rotation"}, {"Tes montres en stats", "Your watches in stats"}, {"Stats affichées", "Stats shown"}, {"Glisse la poignée à gauche pour organiser l’ordre d’affichage.", "Drag the handle on the left to organise the display order."}, {"Quartz ou mécanique", "Quartz or mechanical"}, {"Coût par porté", "Cost per wear"},
+            {"Rotation", "Rotation"}, {"Tes montres en stats", "Your watches in stats"}, {"Stats affichées", "Stats shown"}, {"Mini fiche", "Mini sheet"}, {"Ouvrir la fiche", "Open sheet"}, {"Fermer", "Close"}, {"Copper", "Copper"}, {"Glisse la poignée à gauche pour organiser l’ordre d’affichage.", "Drag the handle on the left to organise the display order."}, {"Quartz ou mécanique", "Quartz or mechanical"}, {"Coût par porté", "Cost per wear"},
             {"Calculé depuis ton journal de porté, sans saisie en plus.",
              "Computed from your wear journal, no extra input."},
             {"Pas encore de porté sur la période", "No wear logged in this period yet"},
