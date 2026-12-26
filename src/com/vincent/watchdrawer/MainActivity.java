@@ -21,6 +21,7 @@ import android.text.TextUtils;
 import android.view.Gravity;
 import android.view.MotionEvent;
 import android.view.View;
+import android.view.ViewParent;
 import android.view.ViewGroup;
 import android.view.WindowInsets;
 import android.widget.AdapterView;
@@ -54,7 +55,7 @@ import java.util.Locale;
 import java.util.Map;
 
 /**
- * Watch Drawer alpha 1.2.5 — tiroir, fiche, calendrier, stats.
+ * Watch Drawer alpha 1.3.1 — tiroir, fiche, calendrier, stats.
  * UI 100 % programmatique, aucune dépendance, données 100 % locales.
  * Photos et documents référencés (URI persistante), jamais copiés.
  */
@@ -641,7 +642,7 @@ public class MainActivity extends Activity {
             .minusDays(LocalDate.now().getDayOfWeek().getValue() - 1);
     private LocalDate selectedDay = LocalDate.now();
     private float touchDownX, touchDownY;
-    private int statsPeriod = 0;            // 0 mois, 1 année, 2 tout
+    private int statsPeriod = 1;            // 0 semaine, 1 mois, 2 année, 3 tout, 4 perso
     private boolean serialRevealed = false;
 
     // État du formulaire d'édition
@@ -2087,15 +2088,18 @@ public class MainActivity extends Activity {
                 {"Cornes à cornes", mm(w.lugToLug)},
                 {"Épaisseur", mm(w.thickness)},
                 {"Entrecorne", mm(w.lugWidth)},
+                {"Étanchéité", w.waterResistance.isEmpty() ? "—" : w.waterResistance},
                 {"Mouvement", w.movementType},
                 {"Réserve de marche", powerReserveLabel(w)},
                 {"Type", w.watchTypes.isEmpty() ? "—" : String.join(" + ", w.watchTypes)},
                 {"Nationalité", w.nationalities.isEmpty() ? "—" : String.join(" + ", w.nationalities)},
                 {"Calibre", w.calibre.isEmpty() ? "—" : w.calibre},
+                {"Année/édition", w.yearEdition.isEmpty() ? "—" : w.yearEdition},
                 {"Portés", fmtDays(store.wearDays(w.id)) + " jours"},
         };
         String[] specKeys = {"diameter", "lugToLug", "thickness", "lugWidth",
-                "movement", "powerReserve", "type", "nationality", "calibre", ""};
+                "waterResistance", "movement", "powerReserve", "type", "nationality",
+                "calibre", "yearEdition", ""};
         LinearLayout identityBox = column();
         LinearLayout dimensionsBox = column();
         LinearLayout movementBox = column();
@@ -2119,8 +2123,8 @@ public class MainActivity extends Activity {
                 lp.setMargins(j == i ? 0 : dp(4), 0, j == i ? dp(4) : 0, dp(8));
                 row.addView(cell, lp);
             }
-            if (i < 4) dimensionsBox.addView(row, matchWrap());
-            else if (i < 8) movementBox.addView(row, matchWrap());
+            if (i < 6) dimensionsBox.addView(row, matchWrap());
+            else if (i < 10) movementBox.addView(row, matchWrap());
             else identityBox.addView(row, matchWrap());
         }
         accordion(page, "Identité", w.reference.isEmpty() ? w.status : "Réf. " + w.reference, true, identityBox);
@@ -2409,12 +2413,14 @@ public class MainActivity extends Activity {
                 TextView tv = (TextView) super.getView(pos, convert, parent);
                 tv.setText(tr(getItem(pos)));
                 tv.setTextColor(TEXT);
+                tv.setTypeface(appTypeface(false));
                 return tv;
             }
             @Override public View getDropDownView(int pos, View convert, ViewGroup parent) {
                 TextView tv = (TextView) super.getDropDownView(pos, convert, parent);
                 tv.setText(tr(getItem(pos)));
                 tv.setTextColor(TEXT);
+                tv.setTypeface(appTypeface(false));
                 tv.setBackgroundColor(SURFACE);
                 tv.setPadding(dp(14), dp(12), dp(14), dp(12));
                 return tv;
@@ -2536,6 +2542,7 @@ public class MainActivity extends Activity {
         field(page, "brand", "Marque", editing.brand, false, false);
         field(page, "model", "Modèle", editing.model, false, false);
         field(page, "reference", "Référence", editing.reference, false, false);
+        field(page, "yearEdition", "Année/édition", editing.yearEdition, false, false);
         statusSpinner = spinner(page, "Statut",
                 new String[]{"Possédée", "Vendue/perdue", "Au coffre/prêtée", "Prêt/test", "Wishlist"}, editing.status);
         movementSpinner = spinner(page, "Type de mouvement",
@@ -2595,6 +2602,7 @@ public class MainActivity extends Activity {
         field(page, "lugToLug", "Cornes à cornes (mm)", editing.lugToLug, true, false);
         field(page, "thickness", "Épaisseur (mm)", editing.thickness, true, false);
         field(page, "lugWidth", "Entrecorne (mm)", editing.lugWidth, true, false);
+        field(page, "waterResistance", "Étanchéité (ex. 100 m / 10 ATM)", editing.waterResistance, false, false);
         field(page, "purchaseDate", "Date d’achat (JJ/MM/AAAA)", editing.purchaseDate, false, false);
         field(page, "purchasePrice", "Prix d’achat (€)", editing.purchasePrice, true, false);
         field(page, "seller", "Vendeur", editing.seller, false, false);
@@ -2691,7 +2699,7 @@ public class MainActivity extends Activity {
         if (editing == null) return;
         editing.brand = valueOf("brand");
         editing.model = valueOf("model");
-        editing.reference = valueOf("reference");
+        editing.reference = valueOf("reference"); editing.yearEdition = valueOf("yearEdition");
         editing.calibre = valueOf("calibre");
         editing.powerReserve = valueOf("powerReserve");
         editing.watchTypes.clear();
@@ -2715,7 +2723,7 @@ public class MainActivity extends Activity {
         editing.diameter = valueOf("diameter");
         editing.lugToLug = valueOf("lugToLug");
         editing.thickness = valueOf("thickness");
-        editing.lugWidth = valueOf("lugWidth");
+        editing.lugWidth = valueOf("lugWidth"); editing.waterResistance = valueOf("waterResistance");
         editing.purchaseDate = valueOf("purchaseDate");
         editing.purchasePrice = valueOf("purchasePrice");
         editing.seller = valueOf("seller"); editing.saleDate=valueOf("saleDate"); editing.salePrice=valueOf("salePrice"); editing.buyer=valueOf("buyer");
@@ -3273,32 +3281,279 @@ public class MainActivity extends Activity {
 
     // ---------- Écran Stats ----------
 
+    private LocalDate parseFr(String s) {
+        try { return LocalDate.parse(s, DateTimeFormatter.ofPattern("dd/MM/yyyy")); }
+        catch (Exception e) { return null; }
+    }
+
+    private void chooseStatsPeriod() {
+        LinearLayout box = column();
+        box.addView(text("Du (JJ/MM/AAAA)", 12, GOLD, true));
+        EditText fromIn = new EditText(this);
+        fromIn.setText(uiPrefs.getString("statsFrom",
+                LocalDate.now().withDayOfMonth(1).format(DateTimeFormatter.ofPattern("dd/MM/yyyy"))));
+        fromIn.setTextColor(TEXT); fromIn.setTypeface(appTypeface(false));
+        fromIn.setBackground(rounded(SURFACE2, BORDER, 14));
+        fromIn.setPadding(dp(12), dp(10), dp(12), dp(10));
+        box.addView(fromIn, matchWrap());
+        spacer(box, 10);
+        box.addView(text("Au (JJ/MM/AAAA)", 12, GOLD, true));
+        EditText toIn = new EditText(this);
+        toIn.setText(uiPrefs.getString("statsTo",
+                LocalDate.now().format(DateTimeFormatter.ofPattern("dd/MM/yyyy"))));
+        toIn.setTextColor(TEXT); toIn.setTypeface(appTypeface(false));
+        toIn.setBackground(rounded(SURFACE2, BORDER, 14));
+        toIn.setPadding(dp(12), dp(10), dp(12), dp(10));
+        box.addView(toIn, matchWrap());
+        spacer(box, 10);
+        android.widget.Switch sw = new android.widget.Switch(this);
+        sw.setText(tr("Jusqu’à aujourd’hui"));
+        sw.setTextColor(TEXT); sw.setTypeface(appTypeface(false));
+        sw.setChecked(uiPrefs.getBoolean("statsToToday", true));
+        toIn.setEnabled(!sw.isChecked());
+        toIn.setAlpha(sw.isChecked() ? 0.45f : 1f);
+        sw.setOnCheckedChangeListener((b, on) -> {
+            toIn.setEnabled(!on); toIn.setAlpha(on ? 0.45f : 1f);
+        });
+        box.addView(sw, matchWrap());
+        spacer(box, 6);
+        box.addView(text("Activé, la fin avance d’un jour chaque jour, sans action. "
+                + "La période est sauvegardée jusqu’à nouvelle saisie.", 12.5f, TEXT2, false));
+        new Dlg().setTitle("Période perso").setView(box)
+                .setNegativeButton("Annuler", null)
+                .setPositiveButton("Enregistrer", (d, w) -> {
+                    if (parseFr(fromIn.getText().toString().trim()) == null
+                            || (!sw.isChecked() && parseFr(toIn.getText().toString().trim()) == null)) {
+                        toast("Date invalide"); return;
+                    }
+                    uiPrefs.edit()
+                            .putString("statsFrom", fromIn.getText().toString().trim())
+                            .putString("statsTo", toIn.getText().toString().trim())
+                            .putBoolean("statsToToday", sw.isChecked()).apply();
+                    statsPeriod = 4;
+                    show("stats");
+                }).show();
+    }
+
+    private boolean statShown(String key) {
+        return uiPrefs.getBoolean("stat_" + key, true);
+    }
+
+    private void chooseStatsShown() {
+        Map<String, String> labels = new java.util.LinkedHashMap<>();
+        labels.put("movement", "Quartz ou mécanique");
+        labels.put("size", "Par taille de boitier");
+        labels.put("rotation", "Rotation");
+        labels.put("cost", "Coût par porté");
+        labels.put("box", "Par boîte");
+        labels.put("tag", "Par tag");
+        labels.put("dust", "Elles prennent la poussière");
+        List<String> order = new ArrayList<>();
+        for (String part : uiPrefs.getString("statOrder",
+                "movement,size,rotation,cost,box,tag,dust").split(",")) {
+            if (labels.containsKey(part.trim()) && !order.contains(part.trim())) order.add(part.trim());
+        }
+        for (String k : labels.keySet()) if (!order.contains(k)) order.add(k);
+        LinearLayout box = column();
+        Runnable[] rebuild = new Runnable[1];
+        rebuild[0] = () -> {
+            // Petit rechargement propre après le geste : jamais de reconstruction
+            // pendant le glisser, jamais de plantage.
+            box.removeAllViews();
+            box.addView(text("Glisse la poignée à gauche pour organiser l’ordre d’affichage.",
+                    12.5f, TEXT2, false));
+            spacer(box, 8);
+            List<LinearLayout> rows = new ArrayList<>();
+            for (int i = 0; i < order.size(); i++) {
+                String key = order.get(i);
+                final int index = i;
+                LinearLayout row = new LinearLayout(this);
+                row.setOrientation(LinearLayout.HORIZONTAL);
+                row.setGravity(Gravity.CENTER_VERTICAL);
+                row.setBackground(rounded(SURFACE2, BORDER, 14));
+                row.setPadding(dp(4), dp(2), dp(8), dp(2));
+                TextView handle = text("≡", 22, GOLD, true);
+                handle.setGravity(Gravity.CENTER);
+                handle.setPadding(dp(12), dp(8), dp(12), dp(8));
+                row.addView(handle);
+                android.widget.CheckBox cb = new android.widget.CheckBox(this);
+                cb.setText(tr(labels.get(key)));
+                cb.setTextColor(TEXT); cb.setTypeface(appTypeface(false)); cb.setTextSize(15);
+                cb.setChecked(statShown(key));
+                cb.setOnCheckedChangeListener((b, on) ->
+                        uiPrefs.edit().putBoolean("stat_" + key, on).apply());
+                row.addView(cb, new LinearLayout.LayoutParams(0,
+                        ViewGroup.LayoutParams.WRAP_CONTENT, 1f));
+                rows.add(row);
+                handle.setOnTouchListener(new View.OnTouchListener() {
+                    float downRawY; boolean dragging;
+                    @Override public boolean onTouch(View v, MotionEvent ev) {
+                        if (ev.getAction() == MotionEvent.ACTION_DOWN) {
+                            downRawY = ev.getRawY(); dragging = false;
+                            ViewParent par = v.getParent();
+                            while (par != null) {
+                                par.requestDisallowInterceptTouchEvent(true);
+                                par = par.getParent();
+                            }
+                            return true;
+                        }
+                        int slot = Math.max(dp(44), row.getHeight());
+                        float dy = ev.getRawY() - downRawY;
+                        int target = Math.max(0, Math.min(order.size() - 1,
+                                index + Math.round(dy / slot)));
+                        if (ev.getAction() == MotionEvent.ACTION_MOVE) {
+                            if (Math.abs(dy) > dp(8)) {
+                                dragging = true;
+                                row.setTranslationY(dy); row.setElevation(dp(6));
+                                row.setBackground(roundedStroke(HERO, GOLD, 14, 2));
+                                for (int k = 0; k < rows.size(); k++) {
+                                    if (k == index) continue;
+                                    rows.get(k).setBackground(k == target && target != index
+                                            ? roundedStroke(SURFACE, GOLD, 14, 2)
+                                            : rounded(SURFACE2, BORDER, 14));
+                                }
+                            }
+                            return true;
+                        }
+                        if (ev.getAction() == MotionEvent.ACTION_UP
+                                || ev.getAction() == MotionEvent.ACTION_CANCEL) {
+                            row.setTranslationY(0); row.setElevation(0);
+                            if (dragging && target != index
+                                    && ev.getAction() == MotionEvent.ACTION_UP) {
+                                String moved = order.remove(index);
+                                order.add(target, moved);
+                                uiPrefs.edit().putString("statOrder",
+                                        String.join(",", order)).apply();
+                                box.post(rebuild[0]);
+                                return true;
+                            }
+                            box.post(rebuild[0]);
+                            return true;
+                        }
+                        return true;
+                    }
+                });
+                box.addView(row, matchWrap());
+                spacer(box, 6);
+            }
+        };
+        rebuild[0].run();
+        new Dlg().setTitle("Stats affichées").setView(box)
+                .setPositiveButton("Appliquer", (d, w) -> show("stats")).show();
+    }
+
     private View buildStats() {
         LinearLayout page = column();
         page.addView(kicker("Rotation"));
-        page.addView(title("Ton mois en montres"));
+        page.addView(title("Tes montres en stats"));
         page.addView(text("Calculé depuis ton journal de porté, sans saisie en plus.", 13, TEXT2, false));
         spacer(page, 12);
 
-        // Sélecteur de période
+        // Sélecteur de période, pastilles glissables, ordre sauvegardé
         LinearLayout period = new LinearLayout(this);
         period.setOrientation(LinearLayout.HORIZONTAL);
         period.setBackground(rounded(SURFACE, BORDER, 999));
         period.setPadding(dp(4), dp(4), dp(4), dp(4));
-        String[] labels = {"Mois", "Année", "Tout"};
-        for (int i = 0; i < labels.length; i++) {
-            TextView tv = text(labels[i], 13, statsPeriod == i ? GOLD_DARK : TEXT2, statsPeriod == i);
+        String[] labels = {"Semaine", "Mois", "Année", "Tout", "Perso"};
+        List<Integer> order = new ArrayList<>();
+        for (String part : uiPrefs.getString("statsOrder", "0,1,2,3,4").split(",")) {
+            try { int v = Integer.parseInt(part.trim());
+                if (v >= 0 && v < 5 && !order.contains(v)) order.add(v); } catch (Exception ignored) {}
+        }
+        for (int v = 0; v < 5; v++) if (!order.contains(v)) order.add(v);
+        List<TextView> pchips = new ArrayList<>();
+        for (int i = 0; i < order.size(); i++) {
+            final int value = order.get(i);
+            final int index = i;
+            boolean on = statsPeriod == value;
+            TextView tv = text(labels[value], 12.5f, on ? GOLD_DARK : TEXT2, on);
             tv.setGravity(Gravity.CENTER);
             tv.setPadding(0, dp(8), 0, dp(8));
-            if (statsPeriod == i) tv.setBackground(rounded(GOLD, 0, 999));
-            final int idx = i;
-            tv.setOnClickListener(v -> { statsPeriod = idx; show("stats"); });
+            if (on) tv.setBackground(rounded(GOLD, 0, 999));
+            pchips.add(tv);
+            tv.setOnTouchListener(new View.OnTouchListener() {
+                float downRawX; boolean dragging;
+                @Override public boolean onTouch(View v, MotionEvent ev) {
+                    if (ev.getAction() == MotionEvent.ACTION_DOWN) {
+                        downRawX = ev.getRawX(); dragging = false;
+                        if (v.getParent() != null) v.getParent().requestDisallowInterceptTouchEvent(true);
+                        return true;
+                    }
+                    int slot = Math.max(dp(40), v.getWidth());
+                    float dx = ev.getRawX() - downRawX;
+                    int target = Math.max(0, Math.min(order.size() - 1, index + Math.round(dx / slot)));
+                    if (ev.getAction() == MotionEvent.ACTION_MOVE) {
+                        if (Math.abs(dx) > dp(8)) {
+                            dragging = true;
+                            v.setTranslationX(dx); v.setElevation(dp(6));
+                            tv.setBackground(roundedStroke(GOLD, GOLD, 999, 2));
+                            tv.setTextColor(GOLD_DARK);
+                            for (int k = 0; k < pchips.size(); k++) {
+                                if (k == index) continue;
+                                TextView chip = pchips.get(k);
+                                boolean chipOn = statsPeriod == order.get(k);
+                                if (k == target && target != index) {
+                                    chip.setBackground(roundedStroke(HERO, GOLD, 999, 2));
+                                    chip.setTextColor(TEXT);
+                                } else {
+                                    chip.setBackground(chipOn ? rounded(GOLD, 0, 999) : null);
+                                    chip.setTextColor(chipOn ? GOLD_DARK : TEXT2);
+                                }
+                            }
+                        }
+                        return true;
+                    }
+                    if (ev.getAction() == MotionEvent.ACTION_UP
+                            || ev.getAction() == MotionEvent.ACTION_CANCEL) {
+                        v.setTranslationX(0); v.setElevation(0);
+                        if (dragging && target != index) {
+                            order.remove(index); order.add(target, value);
+                            StringBuilder sb = new StringBuilder();
+                            for (int o : order) { if (sb.length() > 0) sb.append(","); sb.append(o); }
+                            uiPrefs.edit().putString("statsOrder", sb.toString()).apply();
+                            v.post(() -> show("stats"));
+                            return true;
+                        }
+                        if (!dragging) {
+                            if (value == 4 && statsPeriod == 4) { chooseStatsPeriod(); return true; }
+                            statsPeriod = value;
+                        }
+                        v.post(() -> show("stats"));
+                        return true;
+                    }
+                    return true;
+                }
+            });
             period.addView(tv, new LinearLayout.LayoutParams(0,
                     ViewGroup.LayoutParams.WRAP_CONTENT, 1f));
         }
         page.addView(period, matchWrap());
-        spacer(page, 12);
+        if (statsPeriod == 4) {
+            spacer(page, 8);
+            String from = uiPrefs.getString("statsFrom", "");
+            boolean toToday = uiPrefs.getBoolean("statsToToday", true);
+            String to = toToday ? "aujourd’hui" : uiPrefs.getString("statsTo", "");
+            TextView sum = text((from.isEmpty() ? "Choisir la période" : from + " → " + to)
+                    + "  ·  Modifier", 13, GOLD, true);
+            sum.setGravity(Gravity.CENTER);
+            sum.setOnClickListener(v -> chooseStatsPeriod());
+            page.addView(sum, matchWrap());
+        }
+        spacer(page, 8);
+        LinearLayout shownRow = new LinearLayout(this);
+        shownRow.setOrientation(LinearLayout.HORIZONTAL);
+        TextView shownChip = text("Stats affichées", 13, TEXT2, true);
+        shownChip.setGravity(Gravity.CENTER);
+        shownChip.setPadding(dp(16), dp(9), dp(16), dp(9));
+        shownChip.setBackground(rounded(SURFACE, BORDER, 999));
+        shownChip.setOnClickListener(v -> chooseStatsShown());
+        shownRow.addView(shownChip, new LinearLayout.LayoutParams(0,
+                ViewGroup.LayoutParams.WRAP_CONTENT, 1f));
+        shownRow.addView(new View(this), new LinearLayout.LayoutParams(0, 1, 1f));
+        page.addView(shownRow, matchWrap());
+        spacer(page, 2);
 
+        Map<String, View> statCards = new HashMap<>();
         // Jours portés dans la période
         LocalDate now = LocalDate.now();
         List<Map.Entry<LocalDate, Watch>> entries = new ArrayList<>();
@@ -3306,9 +3561,17 @@ public class MainActivity extends Activity {
         for (Map.Entry<String, WearDay> e : store.wear.entrySet()) {
             LocalDate d;
             try { d = LocalDate.parse(e.getKey()); } catch (Exception ex) { continue; }
-            boolean in = statsPeriod == 2
-                    || (statsPeriod == 1 && d.getYear() == now.getYear())
-                    || (statsPeriod == 0 && YearMonth.from(d).equals(YearMonth.from(now)));
+            boolean in;
+            if (statsPeriod == 3) in = true;
+            else if (statsPeriod == 2) in = d.getYear() == now.getYear();
+            else if (statsPeriod == 1) in = YearMonth.from(d).equals(YearMonth.from(now));
+            else if (statsPeriod == 0) in = !d.isBefore(now.minusDays(6)) && !d.isAfter(now);
+            else {
+                LocalDate from = parseFr(uiPrefs.getString("statsFrom", ""));
+                LocalDate to = uiPrefs.getBoolean("statsToToday", true) ? now
+                        : parseFr(uiPrefs.getString("statsTo", ""));
+                in = from != null && to != null && !d.isBefore(from) && !d.isAfter(to);
+            }
             if (!in) continue;
             for (WearEntry en : e.getValue().entries) {
                 Watch w = store.byId(en.watchId);
@@ -3366,7 +3629,7 @@ public class MainActivity extends Activity {
                 moveCard.addView(text("Type à définir : " + pct(unknown, total) + " · " + fmtDays(unknown)
                         + " — précise le mouvement dans les fiches.", 13, GOLD, false));
             }
-            page.addView(moveCard, matchWrap());
+            statCards.put("movement", moveCard);
             spacer(page, 10);
 
             LinearLayout sizeCard = card(SURFACE, BORDER);
@@ -3379,7 +3642,7 @@ public class MainActivity extends Activity {
             if (noSize > 0) {
                 sizeCard.addView(text(fmtDays(noSize) + " jour(s) sans diamètre renseigné.", 12.5f, GOLD, false));
             }
-            page.addView(sizeCard, matchWrap());
+            statCards.put("size", sizeCard);
             spacer(page, 10);
 
             // Rotation par montre : camembert légendé
@@ -3414,7 +3677,7 @@ public class MainActivity extends Activity {
                 rotCard.addView(line, matchWrap());
                 spacer(rotCard, 5);
             }
-            page.addView(rotCard, matchWrap());
+            statCards.put("rotation", rotCard);
             spacer(page, 10);
 
             // Classement coût par porté sur la période, meilleur au pire
@@ -3446,7 +3709,7 @@ public class MainActivity extends Activity {
                     spacer(costCard, 5);
                 }
             }
-            page.addView(costCard, matchWrap());
+            statCards.put("cost", costCard);
             spacer(page, 10);
 
             // Stats par boîte : chaque porté compte pour la boîte du jour porté
@@ -3487,7 +3750,7 @@ public class MainActivity extends Activity {
                 boxCard.addView(text(line.toString(), 13.5f, TEXT, false));
                 spacer(boxCard, 5);
             }
-            page.addView(boxCard, matchWrap());
+            statCards.put("box", boxCard);
             spacer(page, 10);
 
             // Stats par tag, pondérées comme le reste
@@ -3516,7 +3779,7 @@ public class MainActivity extends Activity {
                             + " jour(s) · " + pct(n, total), 13.5f, TEXT, n > 0));
                     spacer(tagCard, 5);
                 }
-                page.addView(tagCard, matchWrap());
+                statCards.put("tag", tagCard);
                 spacer(page, 10);
             }
         }
@@ -3581,7 +3844,14 @@ public class MainActivity extends Activity {
                     spacer(neglectCard, 4);
                 }
             }
-            page.addView(neglectCard, matchWrap());
+            statCards.put("dust", neglectCard);
+            for (String key : uiPrefs.getString("statOrder",
+                    "movement,size,rotation,cost,box,tag,dust").split(",")) {
+                View c = statCards.get(key.trim());
+                if (c != null && statShown(key.trim())) {
+                    page.addView(c, matchWrap()); spacer(page, 12);
+                }
+            }
             spacer(page, 10);
         }
 
@@ -4331,7 +4601,7 @@ public class MainActivity extends Activity {
 
         LinearLayout about = card(SURFACE, BORDER);
         about.addView(text("À propos", 16, TEXT, true));
-        about.addView(text("Watch Drawer alpha 1.2.5\n"
+        about.addView(text("Watch Drawer alpha 1.3.1\n"
                 + "Ton tiroir à montres, ton journal de porté, tes papiers.\n"
                 + "Précision longue durée par points de synchronisation, sans micro.\n"
                 + "Police EB Garamond, SIL Open Font License 1.1, licence incluse dans l’appli.",

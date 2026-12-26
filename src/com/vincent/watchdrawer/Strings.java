@@ -38,7 +38,7 @@ final class Strings {
             {"Vendue", "Sold"}, {"Automatique", "Automatic"}, {"Manuelle", "Manual"},
             {"Quartz", "Quartz"}, {"Solaire", "Solar"}, {"À définir", "To define"},
             {"Diamètre", "Diameter"}, {"Cornes à cornes", "Lug to lug"},
-            {"Épaisseur", "Thickness"}, {"Entrecorne", "Lug width"},
+            {"Épaisseur", "Thickness"}, {"Entrecorne", "Lug width"}, {"Étanchéité", "Water resistance"}, {"Étanchéité (ex. 100 m / 10 ATM)", "Water resistance (e.g. 100 m / 10 ATM)"}, {"Année/édition", "Year/edition"},
             {"Mouvement", "Movement"}, {"Portés", "Wears"}, {"Porté", "Worn"},
             {"Réserve de marche", "Power reserve"}, {"Calibre", "Calibre"},
             {"Type", "Type"}, {"Nationalité", "Nationality"},
@@ -125,7 +125,7 @@ final class Strings {
             {"Donne au moins une marque ou un modèle", "Give at least a brand or a model"},
             {"Supprimer cette montre", "Delete this watch"}, {"Supprimer", "Delete"},
             {"Journal de porté", "Wear journal"}, {"Aujourd’hui", "Today"},
-            {"Mois", "Month"}, {"Semaine", "Week"}, {"Année", "Year"}, {"Tout", "All"},
+            {"Semaine", "Week"}, {"Mois", "Month"}, {"Perso", "Custom"}, {"Période perso", "Custom period"}, {"Du (JJ/MM/AAAA)", "From (DD/MM/YYYY)"}, {"Au (JJ/MM/AAAA)", "To (DD/MM/YYYY)"}, {"Jusqu’à aujourd’hui", "Up to today"}, {"Activé, la fin avance d’un jour chaque jour, sans action. La période est sauvegardée jusqu’à nouvelle saisie.", "When on, the end moves forward one day each day, no action needed. The period is saved until you change it."}, {"Date invalide", "Invalid date"}, {"Choisir la période", "Choose the period"}, {"Modifier", "Edit"}, {"Semaine", "Week"}, {"Année", "Year"}, {"Tout", "All"},
             {"Rien de renseigné", "Nothing logged"},
             {"Rien de renseigné ce jour-là", "Nothing logged that day"},
             {"Ajoute la ou les montres portées, plusieurs sont possibles.",
@@ -141,7 +141,7 @@ final class Strings {
             {"Les photos du jour restent dans ta galerie : l’appli les référence, elle ne les copie pas.",
              "Daily photos stay in your gallery: the app references them, it does not copy them."},
             {"Fiche du jour", "Day sheet"}, {"Montres portées", "Watches worn"},
-            {"Rotation", "Rotation"}, {"Ton mois en montres", "Your month in watches"},
+            {"Rotation", "Rotation"}, {"Tes montres en stats", "Your watches in stats"}, {"Stats affichées", "Stats shown"}, {"Glisse la poignée à gauche pour organiser l’ordre d’affichage.", "Drag the handle on the left to organise the display order."}, {"Quartz ou mécanique", "Quartz or mechanical"}, {"Coût par porté", "Cost per wear"},
             {"Calculé depuis ton journal de porté, sans saisie en plus.",
              "Computed from your wear journal, no extra input."},
             {"Pas encore de porté sur la période", "No wear logged in this period yet"},
@@ -372,6 +372,8 @@ final class Strings {
         out = out.replace("Mécanique ", "Mechanical ");
         out = out.replaceAll("^Filtre par tag · ([0-9]+) \\((ET|OU)\\)$", "Filter by tag · $1 ($2)");
         out = out.replace("(ET)", "(AND)").replace("(OU)", "(OR)");
+        out = out.replace("→ aujourd’hui  ·  Modifier", "→ today  ·  Edit");
+        out = out.replace("  ·  Modifier", "  ·  Edit");
 
         out = out.replaceAll("([0-9.]+) jours", "$1 days");
         out = out.replaceAll("^([0-9]+) % de la journée$", "$1% of the day");

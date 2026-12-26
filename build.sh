@@ -8,8 +8,8 @@ SDK="$HOME/workspace/tools/android-sdk"
 BT="$SDK/build-tools/35.0.0"
 ANDROID_JAR="$SDK/platforms/android-35/android.jar"
 OUT=build
-VERSION_CODE=125
-VERSION_NAME=1.2.5
+VERSION_CODE=132
+VERSION_NAME=1.3.1
 APK="WatchDrawer-${VERSION_NAME}-alpha.apk"
 rm -rf "$OUT"
 mkdir -p "$OUT/gen" "$OUT/classes" "$OUT/dex"

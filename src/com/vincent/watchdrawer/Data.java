@@ -25,6 +25,7 @@ final class Watch {
     String brand = "";
     String model = "";
     String reference = "";
+    String yearEdition = "";
     String status = "Possédée";          // Possédée / Prêt-test / Vendue
     String movementType = "À définir";   // Automatique / Manuelle / Quartz / Solaire / À définir
     String calibre = "";
@@ -36,6 +37,7 @@ final class Watch {
     String lugToLug = "";
     String thickness = "";
     String lugWidth = "";
+    String waterResistance = "";
     String purchaseDate = "";            // texte libre, ex. 12/03/2025
     String purchasePrice = "";           // euros, texte libre
     String seller = "";
@@ -73,13 +75,13 @@ final class Watch {
     JSONObject toJson() throws JSONException {
         JSONObject o = new JSONObject();
         o.put("id", id); o.put("brand", brand); o.put("model", model);
-        o.put("reference", reference); o.put("status", status);
+        o.put("reference", reference); o.put("yearEdition", yearEdition); o.put("status", status);
         o.put("movementType", movementType); o.put("calibre", calibre);
         o.put("powerReserve", powerReserve);
         o.put("watchType", watchType); o.put("nationality", nationality);
         o.put("boxId", boxId);
         o.put("diameter", diameter); o.put("lugToLug", lugToLug);
-        o.put("thickness", thickness); o.put("lugWidth", lugWidth);
+        o.put("thickness", thickness); o.put("lugWidth", lugWidth); o.put("waterResistance", waterResistance);
         o.put("purchaseDate", purchaseDate); o.put("purchasePrice", purchasePrice);
         o.put("seller", seller); o.put("saleDate", saleDate); o.put("salePrice", salePrice); o.put("buyer", buyer); o.put("serial", serial); o.put("notes", notes);
         o.put("returnDate", returnDate); o.put("warrantyEnd", warrantyEnd);
@@ -95,7 +97,7 @@ final class Watch {
         Watch w = new Watch();
         w.id = o.optString("id", w.id);
         w.brand = o.optString("brand"); w.model = o.optString("model");
-        w.reference = o.optString("reference");
+        w.reference = o.optString("reference"); w.yearEdition = o.optString("yearEdition");
         w.status = o.optString("status", "Possédée"); if (w.status.equals("Vendue")) w.status="Vendue/perdue"; if (w.status.equals("Prêt-test")) w.status="Prêt/test";
         w.movementType = o.optString("movementType", "À définir");
         w.calibre = o.optString("calibre");
@@ -104,7 +106,7 @@ final class Watch {
         w.nationality = o.optString("nationality");
         w.boxId = o.optString("boxId");
         w.diameter = o.optString("diameter"); w.lugToLug = o.optString("lugToLug");
-        w.thickness = o.optString("thickness"); w.lugWidth = o.optString("lugWidth");
+        w.thickness = o.optString("thickness"); w.lugWidth = o.optString("lugWidth"); w.waterResistance = o.optString("waterResistance");
         w.purchaseDate = o.optString("purchaseDate");
         w.purchasePrice = o.optString("purchasePrice");
         w.seller = o.optString("seller"); w.saleDate=o.optString("saleDate"); w.salePrice=o.optString("salePrice"); w.buyer=o.optString("buyer"); w.serial = o.optString("serial");
