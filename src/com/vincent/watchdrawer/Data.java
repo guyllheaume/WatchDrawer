@@ -213,6 +213,12 @@ final class AccuracyPoint {
     String note = "";
 }
 
+final class ReserveTest {
+    String watchId = "";
+    long startMillis = 0;
+    long stopMillis = 0; // 0 = en cours
+}
+
 final class Store {
     private static final String PREFS = "watchdrawer";
     private static final String KEY = "data_v1";
@@ -222,6 +228,7 @@ final class Store {
     final List<BoxMove> boxMoves = new ArrayList<>();
     final List<TagDef> tagBank = new ArrayList<>();
     final List<AccuracyPoint> accuracyPoints = new ArrayList<>();
+    final List<ReserveTest> reserveTests = new ArrayList<>();
     final Map<String, String> accuracySeries = new LinkedHashMap<>(); // watchId -> série courante
     /** date ISO (2026-12-22) -> porté du jour */
     final Map<String, WearDay> wear = new LinkedHashMap<>();
@@ -537,6 +544,14 @@ final class Store {
             seriesObj.put(e.getKey(), e.getValue());
         }
         root.put("accuracySeries", seriesObj);
+        JSONArray resArr = new JSONArray();
+        for (ReserveTest t : reserveTests) {
+            JSONObject ro = new JSONObject();
+            ro.put("watchId", t.watchId); ro.put("startMillis", t.startMillis);
+            ro.put("stopMillis", t.stopMillis);
+            resArr.put(ro);
+        }
+        root.put("reserveTests", resArr);
         return root;
     }
 
@@ -548,6 +563,7 @@ final class Store {
         tagBank.clear();
         accuracyPoints.clear();
         accuracySeries.clear();
+        reserveTests.clear();
         JSONArray boxArr = root.optJSONArray("boxes");
         if (boxArr != null) {
             for (int i = 0; i < boxArr.length(); i++) {
@@ -608,6 +624,18 @@ final class Store {
             if (keys != null) for (int i = 0; i < keys.length(); i++) {
                 String k = keys.optString(i);
                 accuracySeries.put(k, seriesObj.optString(k));
+            }
+        }
+        JSONArray resArr = root.optJSONArray("reserveTests");
+        if (resArr != null) {
+            for (int i = 0; i < resArr.length(); i++) {
+                JSONObject o = resArr.optJSONObject(i);
+                if (o == null) continue;
+                ReserveTest t = new ReserveTest();
+                t.watchId = o.optString("watchId");
+                t.startMillis = o.optLong("startMillis");
+                t.stopMillis = o.optLong("stopMillis");
+                if (!t.watchId.isEmpty() && t.startMillis > 0) reserveTests.add(t);
             }
         }
         JSONObject wearObj = root.optJSONObject("wear");

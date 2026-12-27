@@ -55,7 +55,7 @@ import java.util.Locale;
 import java.util.Map;
 
 /**
- * Watch Drawer alpha 1.4.2 — tiroir, fiche, calendrier, stats.
+ * Watch Drawer alpha 1.5.2 — tiroir, fiche, calendrier, stats.
  * UI 100 % programmatique, aucune dépendance, données 100 % locales.
  * Photos et documents référencés (URI persistante), jamais copiés.
  */
@@ -644,7 +644,8 @@ public class MainActivity extends Activity {
             .minusDays(LocalDate.now().getDayOfWeek().getValue() - 1);
     private LocalDate selectedDay = LocalDate.now();
     private float touchDownX, touchDownY;
-    private int statsPeriod = 1;            // 0 semaine, 1 mois, 2 année, 3 tout, 4 perso
+    private int statsPeriod = 1;
+    private int mesuresMode = 0; // 0 précision, 1 réserve            // 0 semaine, 1 mois, 2 année, 3 tout, 4 perso
     private boolean serialRevealed = false;
 
     // État du formulaire d'édition
@@ -856,7 +857,7 @@ public class MainActivity extends Activity {
                 {"▦", "Tiroir", "tiroir"},
                 {"▤", "Calendrier", "calendrier"},
                 {"◔", "Stats", "stats"},
-                {"◷", "Précision", "precision"},
+                {"◷", "Mesures", "precision"},
         };
         for (String[] it : items) {
             boolean on = screen.equals(it[2])
@@ -1589,10 +1590,26 @@ public class MainActivity extends Activity {
     }
     // ---------- Écran Tiroir (A, cases) ----------
 
+    private void tabHeader(LinearLayout page, String titleText, String subtitle) {
+        page.addView(title(titleText));
+        LinearLayout lineRow = new LinearLayout(this);
+        lineRow.setOrientation(LinearLayout.HORIZONTAL);
+        View line = new View(this);
+        line.setBackgroundColor(GOLD);
+        lineRow.addView(line, new LinearLayout.LayoutParams(0, dp(2), 2f));
+        lineRow.addView(new View(this), new LinearLayout.LayoutParams(0, dp(2), 1f));
+        LinearLayout.LayoutParams lp = matchWrap();
+        lp.leftMargin = dp(3); lp.topMargin = dp(4); lp.bottomMargin = dp(10);
+        page.addView(lineRow, lp);
+        if (subtitle != null && !subtitle.isEmpty()) {
+            page.addView(text(subtitle, 14, GOLD, true));
+            spacer(page, 8);
+        }
+    }
+
     private View buildDrawer() {
         LinearLayout page = column();
-        page.addView(kicker("Watch Drawer"));
-        page.addView(title(greeting()));
+        tabHeader(page, "Watch Drawer", greeting());
         long loans = store.watches.stream().filter(w -> w.status.equals("Prêt/test")).count();
         page.addView(text(store.watches.size() + " pièces"
                 + (loans > 0 ? " · " + loans + " prêt" + (loans > 1 ? "s" : "") + " en cours" : ""),
@@ -2809,7 +2826,7 @@ public class MainActivity extends Activity {
 
     private View buildCalendar() {
         LinearLayout page = column();
-        page.addView(kicker("Journal de porté"));
+        tabHeader(page, "Calendrier", "Journal de porté");
         LinearLayout head = new LinearLayout(this);
         head.setOrientation(LinearLayout.HORIZONTAL);
         head.setGravity(Gravity.CENTER_VERTICAL);
@@ -2823,14 +2840,16 @@ public class MainActivity extends Activity {
             titleText = monthLabel.substring(0, 1).toUpperCase(loc())
                     + monthLabel.substring(1);
         }
-        head.addView(title(titleText), new LinearLayout.LayoutParams(0,
-                ViewGroup.LayoutParams.WRAP_CONTENT, 1f));
         Button prev = button("‹", false);
         prev.setOnClickListener(v -> shiftCalendar(-1));
         Button next = button("›", false);
         next.setOnClickListener(v -> shiftCalendar(1));
         head.addView(prev);
-        spacerH(head, 6);
+        TextView monthTv = title(titleText);
+        monthTv.setGravity(Gravity.CENTER);
+        monthTv.setTextSize(22 * zoom());
+        head.addView(monthTv, new LinearLayout.LayoutParams(0,
+                ViewGroup.LayoutParams.WRAP_CONTENT, 1f));
         head.addView(next);
         page.addView(head, matchWrap());
         page.addView(text("Glisse à gauche ou à droite pour changer de "
@@ -3629,8 +3648,7 @@ public class MainActivity extends Activity {
 
     private View buildStats() {
         LinearLayout page = column();
-        page.addView(kicker("Rotation"));
-        page.addView(title("Tes montres en stats"));
+        tabHeader(page, "Stats", "Tes montres en chiffres");
         page.addView(text("Calculé depuis ton journal de porté, sans saisie en plus.", 13, TEXT2, false));
         spacer(page, 12);
 
@@ -4393,11 +4411,126 @@ public class MainActivity extends Activity {
             android.os.Looper.getMainLooper());
     private Runnable clockRunnable;
 
+    private String fmtDuration(long millis) {
+        long min = Math.max(0, millis / 60000);
+        return (min / 60) + " h " + String.format(Locale.ROOT, "%02d", min % 60);
+    }
+
+    private void buildReserve(LinearLayout page) {
+        LinearLayout form = card(SURFACE, BORDER);
+        form.addView(text("Test de réserve de marche", 16, TEXT, true));
+        form.addView(text("Montre remontée à fond : TOP départ, ou saisis jour et heure. "
+                + "Quand elle s’arrête, TOP arrêt sur le test en cours.", 12.5f, TEXT2, false));
+        spacer(form, 10);
+        List<String> names = new ArrayList<>();
+        for (Watch w : store.watches) names.add(w.title());
+        if (names.isEmpty()) names.add("Aucune montre");
+        Spinner watchSpinner = spinner(form, "Montre concernée",
+                names.toArray(new String[0]), names.get(0));
+        EditText dateInput = field(form, "resDate", "Jour de départ (JJ/MM/AAAA)",
+                LocalDate.now().format(DateTimeFormatter.ofPattern("dd/MM/yyyy")), false, false);
+        EditText timeInput = field(form, "resTime", "Heure de départ (HH:MM)",
+                java.time.LocalTime.now().format(DateTimeFormatter.ofPattern("HH:mm")), false, false);
+        Button top = button("TOP départ, remontée à fond", true);
+        top.setPadding(dp(20), dp(20), dp(20), dp(20));
+        top.setOnClickListener(v -> {
+            int idx = watchSpinner.getSelectedItemPosition();
+            if (idx < 0 || idx >= store.watches.size()) return;
+            ReserveTest t = new ReserveTest();
+            t.watchId = store.watches.get(idx).id;
+            t.startMillis = System.currentTimeMillis();
+            store.reserveTests.add(t); store.save();
+            toast("Décompte lancé pour " + store.watches.get(idx).title());
+            show("precision");
+        });
+        form.addView(top, matchWrap());
+        spacer(form, 8);
+        Button manual = button("Départ à l’heure saisie", false);
+        manual.setOnClickListener(v -> {
+            int idx = watchSpinner.getSelectedItemPosition();
+            LocalDate date = parseDateFr(dateInput.getText().toString());
+            String[] parts = timeInput.getText().toString().trim().split(":");
+            if (idx < 0 || idx >= store.watches.size() || date == null || parts.length < 2) {
+                toast("Jour ou heure illisible"); return;
+            }
+            try {
+                ReserveTest t = new ReserveTest();
+                t.watchId = store.watches.get(idx).id;
+                t.startMillis = date.atTime(Integer.parseInt(parts[0]),
+                        Integer.parseInt(parts[1])).atZone(java.time.ZoneId.systemDefault())
+                        .toInstant().toEpochMilli();
+                store.reserveTests.add(t); store.save(); show("precision");
+            } catch (Exception e) { toast("Heure illisible, format HH:MM"); }
+        });
+        form.addView(manual, matchWrap());
+        page.addView(form, matchWrap());
+        spacer(page, 12);
+
+        LinearLayout list = card(SURFACE, BORDER);
+        list.addView(text("Tests en cours et historique", 16, TEXT, true));
+        spacer(list, 6);
+        if (store.reserveTests.isEmpty()) {
+            list.addView(text("Aucun test pour l’instant.", 13, TEXT2, false));
+        }
+        List<ReserveTest> sorted = new ArrayList<>(store.reserveTests);
+        sorted.sort((a, b) -> Long.compare(b.startMillis, a.startMillis));
+        for (ReserveTest t : sorted) {
+            Watch w = store.byId(t.watchId);
+            if (w == null) continue;
+            boolean open = t.stopMillis == 0;
+            long dur = (open ? System.currentTimeMillis() : t.stopMillis) - t.startMillis;
+            String announced = w.powerReserve.trim();
+            String line = w.title() + " — " + (open ? "en cours, " : "")
+                    + fmtDuration(dur)
+                    + (announced.isEmpty() ? "" : " · annoncée " + announced + " h");
+            TextView tv = statLine("", w.title(), line.substring(w.title().length()),
+                    14, open ? GOLD : TEXT);
+            list.addView(tv, matchWrap());
+            list.addView(text("Départ " + java.time.Instant.ofEpochMilli(t.startMillis)
+                    .atZone(java.time.ZoneId.systemDefault()).format(
+                    DateTimeFormatter.ofPattern("dd/MM/yyyy HH:mm"))
+                    + (open ? "" : " · arrêt " + java.time.Instant.ofEpochMilli(t.stopMillis)
+                    .atZone(java.time.ZoneId.systemDefault()).format(
+                    DateTimeFormatter.ofPattern("dd/MM/yyyy HH:mm"))), 12, TEXT2, false));
+            if (open) {
+                Button stop = button("TOP arrêt, elle s’est arrêtée", true);
+                stop.setOnClickListener(v -> {
+                    t.stopMillis = System.currentTimeMillis(); store.save();
+                    toast("Réserve mesurée : " + fmtDuration(t.stopMillis - t.startMillis));
+                    show("precision");
+                });
+                list.addView(stop, matchWrap());
+            }
+            spacer(list, 8);
+        }
+        page.addView(list, matchWrap());
+    }
+
     private View buildPrecisionHub() {
         LinearLayout page = column();
-        page.addView(kicker("Précision longue durée"));
-        page.addView(title("Précision"));
+        tabHeader(page, "Mesures", "Précision et réserve de marche");
         spacer(page, 8);
+        LinearLayout modeRow = new LinearLayout(this);
+        modeRow.setOrientation(LinearLayout.HORIZONTAL);
+        String[] modes = {"Précision", "Réserve de marche"};
+        for (int i = 0; i < 2; i++) {
+            final int mode = i;
+            TextView chip = text(modes[i], 13, mesuresMode == i ? GOLD_DARK : TEXT2,
+                    mesuresMode == i);
+            chip.setGravity(Gravity.CENTER);
+            chip.setPadding(dp(14), dp(9), dp(14), dp(9));
+            chip.setBackground(rounded(mesuresMode == i ? GOLD : SURFACE, BORDER, 999));
+            chip.setOnClickListener(v -> { mesuresMode = mode; show("precision"); });
+            modeRow.addView(chip, new LinearLayout.LayoutParams(0,
+                    ViewGroup.LayoutParams.WRAP_CONTENT, 1f));
+            if (i == 0) spacerH(modeRow, 10);
+        }
+        page.addView(modeRow, matchWrap());
+        spacer(page, 12);
+        if (mesuresMode == 1) {
+            buildReserve(page);
+            return scroll(page);
+        }
         LinearLayout clockCard = card(HERO, GOLD);
         clockCard.addView(text("Heure réelle", 13, TEXT2, true));
         TextView clock = text("", 42, TEXT, true);
@@ -4994,7 +5127,7 @@ public class MainActivity extends Activity {
 
         LinearLayout about = card(SURFACE, BORDER);
         about.addView(text("À propos", 16, TEXT, true));
-        about.addView(text("Watch Drawer alpha 1.4.2\n"
+        about.addView(text("Watch Drawer alpha 1.5.2\n"
                 + "Ton tiroir à montres, ton journal de porté, tes papiers.\n"
                 + "Précision longue durée par points de synchronisation, sans micro.\n"
                 + "Police EB Garamond, SIL Open Font License 1.1, licence incluse dans l’appli.",
