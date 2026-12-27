@@ -55,7 +55,7 @@ import java.util.Locale;
 import java.util.Map;
 
 /**
- * Watch Drawer alpha 1.3.3 — tiroir, fiche, calendrier, stats.
+ * Watch Drawer alpha 1.4.2 — tiroir, fiche, calendrier, stats.
  * UI 100 % programmatique, aucune dépendance, données 100 % locales.
  * Photos et documents référencés (URI persistante), jamais copiés.
  */
@@ -2377,7 +2377,7 @@ public class MainActivity extends Activity {
         EditText et = new EditText(this);
         et.setText(value);
         et.setTextColor(TEXT);
-        if (fontMode == 1) et.setTypeface(displayTypeface(false));
+        et.setTypeface(appTypeface(false));
         et.setHintTextColor(TEXT2);
         et.setTextSize(15 * zoom());
         et.setBackground(rounded(SURFACE, BORDER, 14));
@@ -3352,6 +3352,11 @@ public class MainActivity extends Activity {
         labels.put("box", "Par boîte");
         labels.put("tag", "Par tag");
         labels.put("dust", "Elles prennent la poussière");
+        org.json.JSONArray customs = customStats();
+        for (int i = 0; i < customs.length(); i++) {
+            org.json.JSONObject o = customs.optJSONObject(i);
+            if (o != null) labels.put(o.optString("id"), o.optString("name", "Ma stat"));
+        }
         List<String> order = new ArrayList<>();
         for (String part : uiPrefs.getString("statOrder",
                 "movement,size,rotation,cost,box,tag,dust").split(",")) {
@@ -3484,6 +3489,144 @@ public class MainActivity extends Activity {
                 }).show();
     }
 
+    private org.json.JSONArray customStats() {
+        try {
+            org.json.JSONArray arr = new org.json.JSONArray(uiPrefs.getString("customStats", "[]"));
+            boolean changed = false;
+            for (int i = 0; i < arr.length(); i++) {
+                org.json.JSONObject o = arr.optJSONObject(i);
+                if (o != null && o.optString("id").isEmpty()) {
+                    o.put("id", "c" + System.currentTimeMillis() + i); changed = true;
+                }
+            }
+            if (changed) uiPrefs.edit().putString("customStats", arr.toString()).apply();
+            return arr;
+        } catch (Exception e) { return new org.json.JSONArray(); }
+    }
+
+    private double parseNum(String v) {
+        try {
+            java.util.regex.Matcher m = java.util.regex.Pattern
+                    .compile("[0-9]+(?:[.,][0-9]+)?").matcher(v == null ? "" : v);
+            return m.find() ? Double.parseDouble(m.group().replace(',', '.')) : -1;
+        } catch (Exception e) { return -1; }
+    }
+
+    private void createCustomStat() {
+        LinearLayout box = column();
+        EditText name = field(box, "csName", "Nom de ma stat", "", false, false);
+        Spinner measure = spinner(box, "Mesure",
+                new String[]{"Jours portés", "Prix d’achat", "Coût par porté",
+                        "Jours depuis dernier porté", "Diamètre", "Cornes à cornes",
+                        "Épaisseur", "Entrecorne", "Réserve de marche", "Étanchéité",
+                        "Année/édition"}, "Jours portés");
+        List<String> boxOpts = new ArrayList<>(); boxOpts.add("Toutes les boîtes");
+        for (WatchBox b : store.boxes) boxOpts.add(b.name);
+        Spinner boxSp = spinner(box, "Boîte", boxOpts.toArray(new String[0]), boxOpts.get(0));
+        List<String> tagOpts = new ArrayList<>(); tagOpts.add("Tous les tags");
+        for (TagDef t : store.tagBank) tagOpts.add("#" + t.name);
+        Spinner tagSp = spinner(box, "Tag", tagOpts.toArray(new String[0]), tagOpts.get(0));
+        Spinner moveSp = spinner(box, "Mouvement",
+                new String[]{"Tous", "Automatique", "Manuelle", "Quartz", "Solaire", "Mécanique"},
+                "Tous");
+        EditText type = field(box, "csType", "Type (optionnel, ex. Dress)", "", false, false);
+        List<String> brandOpts = new ArrayList<>(); brandOpts.add("Toutes les marques");
+        for (Watch w : store.watches) if (!w.brand.isEmpty() && !brandOpts.contains(w.brand)) brandOpts.add(w.brand);
+        Spinner brandSp = spinner(box, "Marque", brandOpts.toArray(new String[0]), brandOpts.get(0));
+        List<String> natOpts = new ArrayList<>(); natOpts.add("Toutes les nationalités");
+        for (Watch w : store.watches) for (String n : w.nationalities)
+            if (!natOpts.contains(n)) natOpts.add(n);
+        Spinner natSp = spinner(box, "Nationalité", natOpts.toArray(new String[0]), natOpts.get(0));
+        Spinner calc = spinner(box, "Calcul",
+                new String[]{"Total", "Moyenne", "Médiane", "Minimum", "Maximum",
+                        "Variance", "Écart type", "Part du total"}, "Total");
+        ScrollView scroll = new ScrollView(this); scroll.addView(box);
+        new Dlg().setTitle("Créer une stat").setView(scroll)
+                .setNegativeButton("Annuler", null)
+                .setPositiveButton("Créer", (d, x) -> {
+                    try {
+                        org.json.JSONArray arr = customStats();
+                        org.json.JSONObject o = new org.json.JSONObject();
+                        o.put("name", name.getText().toString().trim().isEmpty()
+                                ? "Ma stat" : name.getText().toString().trim());
+                        o.put("measure", measure.getSelectedItemPosition());
+                        o.put("box", boxSp.getSelectedItemPosition() == 0 ? ""
+                                : store.boxes.get(boxSp.getSelectedItemPosition() - 1).id);
+                        o.put("tag", tagSp.getSelectedItemPosition() == 0 ? ""
+                                : store.tagBank.get(tagSp.getSelectedItemPosition() - 1).name);
+                        o.put("movement", moveSp.getSelectedItem().toString());
+                        o.put("type", type.getText().toString().trim());
+                        o.put("calc", calc.getSelectedItemPosition());
+                        o.put("brand", brandSp.getSelectedItemPosition() == 0 ? ""
+                                : brandSp.getSelectedItem().toString());
+                        o.put("nationality", natSp.getSelectedItemPosition() == 0 ? ""
+                                : natSp.getSelectedItem().toString());
+                        o.put("id", "c" + System.currentTimeMillis());
+                        arr.put(o);
+                        String ord = uiPrefs.getString("statOrder",
+                                "movement,size,rotation,cost,box,tag,dust");
+                        uiPrefs.edit().putString("statOrder",
+                                o.optString("id") + "," + ord).apply();
+                        uiPrefs.edit().putString("customStats", arr.toString()).apply();
+                    } catch (Exception ignored) { }
+                    show("stats");
+                }).show();
+    }
+
+    private double calcValues(List<Double> vals, int calc, double totalAll) {
+        if (vals.isEmpty()) return 0;
+        List<Double> sorted = new ArrayList<>(vals);
+        java.util.Collections.sort(sorted);
+        double sum = 0; for (double v : vals) sum += v;
+        double mean = sum / vals.size();
+        switch (calc) {
+            case 1: return mean;
+            case 2: return vals.size() % 2 == 1 ? sorted.get(vals.size() / 2)
+                    : (sorted.get(vals.size() / 2 - 1) + sorted.get(vals.size() / 2)) / 2;
+            case 3: return sorted.get(0);
+            case 4: return sorted.get(sorted.size() - 1);
+            case 5: case 6: {
+                double var = 0; for (double v : vals) var += (v - mean) * (v - mean);
+                var /= vals.size();
+                return calc == 5 ? var : Math.sqrt(var);
+            }
+            case 7: return totalAll == 0 ? 0 : sum * 100.0 / totalAll;
+            default: return sum;
+        }
+    }
+
+    private void createDuel() {
+        LinearLayout box = column();
+        List<String> watchOpts = new ArrayList<>();
+        for (Watch w : store.watches) watchOpts.add(w.title());
+        Spinner duel1 = spinner(box, "Montre 1", watchOpts.toArray(new String[0]),
+                watchOpts.isEmpty() ? "" : watchOpts.get(0));
+        Spinner duel2 = spinner(box, "Montre 2", watchOpts.toArray(new String[0]),
+                watchOpts.size() > 1 ? watchOpts.get(1) : "");
+        new Dlg().setTitle("Duel de montres").setView(box)
+                .setNegativeButton("Annuler", null)
+                .setPositiveButton("Créer le duel", (d, x) -> {
+                    if (store.watches.size() < 2) return;
+                    try {
+                        org.json.JSONArray arr = customStats();
+                        org.json.JSONObject o = new org.json.JSONObject();
+                        o.put("duel", true);
+                        o.put("watch1", store.watches.get(duel1.getSelectedItemPosition()).id);
+                        o.put("watch2", store.watches.get(duel2.getSelectedItemPosition()).id);
+                        o.put("name", "Duel : " + duel1.getSelectedItem()
+                                + " vs " + duel2.getSelectedItem());
+                        o.put("id", "c" + System.currentTimeMillis());
+                        arr.put(o);
+                        uiPrefs.edit().putString("customStats", arr.toString()).apply();
+                        String ord = uiPrefs.getString("statOrder",
+                                "movement,size,rotation,cost,box,tag,dust");
+                        uiPrefs.edit().putString("statOrder",
+                                o.optString("id") + "," + ord).apply();
+                    } catch (Exception ignored) { }
+                    show("stats");
+                }).show();
+    }
+
     private View buildStats() {
         LinearLayout page = column();
         page.addView(kicker("Rotation"));
@@ -3591,7 +3734,22 @@ public class MainActivity extends Activity {
         shownChip.setOnClickListener(v -> chooseStatsShown());
         shownRow.addView(shownChip, new LinearLayout.LayoutParams(0,
                 ViewGroup.LayoutParams.WRAP_CONTENT, 1f));
-        shownRow.addView(new View(this), new LinearLayout.LayoutParams(0, 1, 1f));
+        spacerH(shownRow, 10);
+        TextView createChip = text("＋ Créer une stat", 13, GOLD_DARK, true);
+        createChip.setGravity(Gravity.CENTER);
+        createChip.setPadding(dp(16), dp(9), dp(16), dp(9));
+        createChip.setBackground(rounded(GOLD, GOLD, 999));
+        createChip.setOnClickListener(v -> createCustomStat());
+        shownRow.addView(createChip, new LinearLayout.LayoutParams(0,
+                ViewGroup.LayoutParams.WRAP_CONTENT, 1f));
+        spacerH(shownRow, 10);
+        TextView duelChip = text("⚔ Duel", 13, TEXT, true);
+        duelChip.setGravity(Gravity.CENTER);
+        duelChip.setPadding(dp(16), dp(9), dp(16), dp(9));
+        duelChip.setBackground(rounded(SURFACE, GOLD, 999));
+        duelChip.setOnClickListener(v -> createDuel());
+        shownRow.addView(duelChip, new LinearLayout.LayoutParams(0,
+                ViewGroup.LayoutParams.WRAP_CONTENT, 0.7f));
         page.addView(shownRow, matchWrap());
         spacer(page, 2);
 
@@ -3908,14 +4066,186 @@ public class MainActivity extends Activity {
                 }
             }
             statCards.put("dust", neglectCard);
+            spacer(page, 10);
+            // Stats perso créées par Vincent
+            Map<String, Double> perWatch = new HashMap<>();
+            for (int ei = 0; ei < entries.size(); ei++) {
+                perWatch.merge(entries.get(ei).getValue().id, entryShares.get(ei), Double::sum);
+            }
+            org.json.JSONArray customs = customStats();
+            String[] measureNames = {"Jours portés", "Prix d’achat", "Coût par porté",
+                    "Jours depuis dernier porté", "Diamètre", "Cornes à cornes",
+                    "Épaisseur", "Entrecorne", "Réserve de marche", "Étanchéité",
+                    "Année/édition"};
+            String[] calcNames = {"Total", "Moyenne", "Médiane", "Minimum", "Maximum",
+                    "Variance", "Écart type", "Part du total"};
+            for (int ci = 0; ci < customs.length(); ci++) {
+                org.json.JSONObject o = customs.optJSONObject(ci);
+                if (o == null) continue;
+                if (o.optBoolean("duel")) {
+                    Watch a = store.byId(o.optString("watch1"));
+                    Watch b = store.byId(o.optString("watch2"));
+                    if (a == null || b == null) continue;
+                    LinearLayout dc = card(SURFACE, GOLD);
+                    LinearLayout head = new LinearLayout(this);
+                    head.setOrientation(LinearLayout.HORIZONTAL);
+                    head.setGravity(Gravity.CENTER_VERTICAL);
+                    TextView ta = text(a.title(), 16, TEXT, true);
+                    ta.setOnClickListener(v -> showWatchMini(a));
+                    head.addView(ta, new LinearLayout.LayoutParams(0,
+                            ViewGroup.LayoutParams.WRAP_CONTENT, 1f));
+                    head.addView(text("VS", 15, GOLD, true));
+                    TextView tb = text(b.title(), 16, TEXT, true);
+                    tb.setGravity(Gravity.END);
+                    tb.setOnClickListener(v -> showWatchMini(b));
+                    head.addView(tb, new LinearLayout.LayoutParams(0,
+                            ViewGroup.LayoutParams.WRAP_CONTENT, 1f));
+                    TextView del = text("  ✕", 16, TEXT2, true);
+                    final int delIdx = ci;
+                    del.setOnClickListener(v -> {
+                        org.json.JSONArray arr = customStats(); arr.remove(delIdx);
+                        uiPrefs.edit().putString("customStats", arr.toString()).apply();
+                        show("stats");
+                    });
+                    head.addView(del);
+                    dc.addView(head, matchWrap());
+                    spacer(dc, 8);
+                    double da = perWatch.getOrDefault(a.id, 0.0);
+                    double db = perWatch.getOrDefault(b.id, 0.0);
+                    LocalDate la = store.lastWorn(a.id), lb = store.lastWorn(b.id);
+                    Object[][] rows = {
+                            {"Jours portés", fmtDays(da) + " j", fmtDays(db) + " j", da, db, 1},
+                            {"Part de la période", pct(da, total), pct(db, total), da, db, 1},
+                            {"Coût par porté", String.format(loc(), "%,.0f €", costPerWear(a.priceEuros(), da)),
+                                    String.format(loc(), "%,.0f €", costPerWear(b.priceEuros(), db)),
+                                    costPerWear(a.priceEuros(), da), costPerWear(b.priceEuros(), db), -1},
+                            {"Prix d’achat", String.format(loc(), "%,.0f €", a.priceEuros()),
+                                    String.format(loc(), "%,.0f €", b.priceEuros()), 0.0, 0.0, 0},
+                            {"Diamètre", a.diameter + " mm", b.diameter + " mm", 0.0, 0.0, 0},
+                            {"Cornes à cornes", a.lugToLug + " mm", b.lugToLug + " mm", 0.0, 0.0, 0},
+                            {"Épaisseur", a.thickness + " mm", b.thickness + " mm", 0.0, 0.0, 0},
+                            {"Étanchéité", a.waterResistance, b.waterResistance, 0.0, 0.0, 0},
+                            {"Dernier porté", la == null ? "jamais" : "il y a "
+                                    + ChronoUnit.DAYS.between(la, LocalDate.now()) + " j",
+                                    lb == null ? "jamais" : "il y a "
+                                    + ChronoUnit.DAYS.between(lb, LocalDate.now()) + " j",
+                                    la == null ? 9999.0 : (double) ChronoUnit.DAYS.between(la, LocalDate.now()),
+                                    lb == null ? 9999.0 : (double) ChronoUnit.DAYS.between(lb, LocalDate.now()), -1},
+                    };
+                    int scoreA = 0, scoreB = 0, draws = 0;
+                    for (Object[] r : rows) {
+                        double va = (Double) r[3], vb = (Double) r[4];
+                        int dir = (Integer) r[5];
+                        int win = dir == 0 || va == vb ? -1 : (va - vb) * dir > 0 ? 0 : 1;
+                        if (win == 0) scoreA++; else if (win == 1) scoreB++; else draws++;
+                        LinearLayout row = new LinearLayout(this);
+                        row.setOrientation(LinearLayout.HORIZONTAL);
+                        row.addView(text((String) r[0], 13, TEXT2, false),
+                                new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1.2f));
+                        row.addView(text((String) r[1], 13.5f, win == 0 ? GOLD : TEXT, win == 0),
+                                new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f));
+                        TextView vbTv = text((String) r[2], 13.5f, win == 1 ? GOLD : TEXT, win == 1);
+                        vbTv.setGravity(Gravity.END);
+                        row.addView(vbTv, new LinearLayout.LayoutParams(0,
+                                ViewGroup.LayoutParams.WRAP_CONTENT, 1f));
+                        dc.addView(row, matchWrap());
+                        spacer(dc, 4);
+                    }
+                    spacer(dc, 4);
+                    dc.addView(text("Score : " + a.title() + " " + scoreA + " · "
+                            + b.title() + " " + scoreB + " · égalités " + draws, 13.5f, GOLD, true));
+                    statCards.put(o.optString("id"), dc);
+                    continue;
+                }
+                int measure = o.optInt("measure", 0), calc = o.optInt("calc", 0);
+                List<Double> vals = new ArrayList<>();
+                List<Watch> matched = new ArrayList<>();
+                for (Watch w : store.watches) {
+                    if (!o.optString("box").isEmpty() && !o.optString("box").equals(w.boxId)) continue;
+                    if (!o.optString("tag").isEmpty() && !w.tags.contains(o.optString("tag"))) continue;
+                    String mv = o.optString("movement", "Tous");
+                    if (!mv.equals("Tous") && !mv.equals(w.movementType)
+                            && !(mv.equals("Mécanique") && (w.movementType.equals("Automatique")
+                            || w.movementType.equals("Manuelle")))) continue;
+                    if (!o.optString("brand").isEmpty()
+                            && !o.optString("brand").equals(w.brand)) continue;
+                    if (!o.optString("nationality").isEmpty()
+                            && !w.nationalities.contains(o.optString("nationality"))) continue;
+                    if (!o.optString("type").isEmpty()) {
+                        boolean has = false;
+                        for (String t : w.watchTypes) if (t.equalsIgnoreCase(o.optString("type"))) has = true;
+                        if (!has && !w.watchType.equalsIgnoreCase(o.optString("type"))) continue;
+                    }
+                    double v;
+                    switch (measure) {
+                        case 1: v = w.priceEuros(); break;
+                        case 2: v = costPerWear(w.priceEuros(), perWatch.getOrDefault(w.id, 0.0)); break;
+                        case 3: {
+                            LocalDate last = store.lastWorn(w.id);
+                            v = last == null ? -1 : ChronoUnit.DAYS.between(last, LocalDate.now());
+                            break;
+                        }
+                        case 4: v = w.diameterMm(); break;
+                        case 5: v = parseNum(w.lugToLug); break;
+                        case 6: v = parseNum(w.thickness); break;
+                        case 7: v = parseNum(w.lugWidth); break;
+                        case 8: v = parseNum(w.powerReserve); break;
+                        case 9: v = parseNum(w.waterResistance); break;
+                        case 10: v = parseNum(w.yearEdition); break;
+                        default: v = perWatch.getOrDefault(w.id, 0.0);
+                    }
+                    if (v < 0) continue;
+                    vals.add(v); matched.add(w);
+                }
+                double result = calcValues(vals, calc, total);
+                String unit = measure == 1 || measure == 2 ? " €"
+                        : measure >= 4 && measure <= 7 ? " mm"
+                        : measure == 8 ? " h" : measure == 9 ? " m"
+                        : measure == 10 ? "" : calc == 7 ? " %" : " j";
+                LinearLayout cc = card(SURFACE, GOLD);
+                LinearLayout head = new LinearLayout(this);
+                head.setOrientation(LinearLayout.HORIZONTAL);
+                head.setGravity(Gravity.CENTER_VERTICAL);
+                head.addView(text(o.optString("name", "Ma stat"), 17, TEXT, true),
+                        new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f));
+                TextView del = text("✕", 16, TEXT2, true);
+                final int delIdx = ci;
+                del.setOnClickListener(v -> {
+                    org.json.JSONArray arr = customStats();
+                    arr.remove(delIdx);
+                    uiPrefs.edit().putString("customStats", arr.toString()).apply();
+                    show("stats");
+                });
+                head.addView(del);
+                cc.addView(head, matchWrap());
+                cc.addView(text(calcNames[calc] + " · " + measureNames[measure]
+                        + " · " + matched.size() + " montre(s) · période choisie",
+                        12.5f, TEXT2, false));
+                spacer(cc, 6);
+                cc.addView(text(String.format(loc(), "%,.2f", result) + unit, 26, GOLD, true));
+                for (int mi = 0; mi < matched.size() && mi < 6; mi++) {
+                    Watch mw = matched.get(mi);
+                    TextView line = statLine("", mw.title(),
+                            " — " + String.format(loc(), "%,.2f", vals.get(mi)) + unit, 13, TEXT);
+                    line.setOnClickListener(v -> showWatchMini(mw));
+                    cc.addView(line);
+                }
+                statCards.put(o.optString("id"), cc);
+            }
+            List<String> seen = new ArrayList<>();
             for (String key : uiPrefs.getString("statOrder",
                     "movement,size,rotation,cost,box,tag,dust").split(",")) {
                 View c = statCards.get(key.trim());
-                if (c != null && statShown(key.trim())) {
+                if (c != null && statShown(key.trim()) && !seen.contains(key.trim())) {
+                    seen.add(key.trim());
                     page.addView(c, matchWrap()); spacer(page, 12);
                 }
             }
-            spacer(page, 10);
+            for (Map.Entry<String, View> e : statCards.entrySet()) {
+                if (!seen.contains(e.getKey()) && statShown(e.getKey())) {
+                    page.addView(e.getValue(), matchWrap()); spacer(page, 12);
+                }
+            }
         }
 
         // Oubliée + coût par porté (toujours visibles)
@@ -4664,7 +4994,7 @@ public class MainActivity extends Activity {
 
         LinearLayout about = card(SURFACE, BORDER);
         about.addView(text("À propos", 16, TEXT, true));
-        about.addView(text("Watch Drawer alpha 1.3.3\n"
+        about.addView(text("Watch Drawer alpha 1.4.2\n"
                 + "Ton tiroir à montres, ton journal de porté, tes papiers.\n"
                 + "Précision longue durée par points de synchronisation, sans micro.\n"
                 + "Police EB Garamond, SIL Open Font License 1.1, licence incluse dans l’appli.",
