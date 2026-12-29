@@ -229,11 +229,15 @@ final class Store {
     final List<TagDef> tagBank = new ArrayList<>();
     final List<AccuracyPoint> accuracyPoints = new ArrayList<>();
     final List<ReserveTest> reserveTests = new ArrayList<>();
+    /** Participation aux rappels de tag : "2026-12-29|TitaniumTuesday" -> 1 participé, -1 décliné. */
+    final Map<String, Integer> tagParticipation = new LinkedHashMap<>();
     final Map<String, String> accuracySeries = new LinkedHashMap<>(); // watchId -> série courante
     /** date ISO (2026-12-22) -> porté du jour */
     final Map<String, WearDay> wear = new LinkedHashMap<>();
 
     private final SharedPreferences prefs;
+    /** Vrai si le JSON local était illisible : copie de secours conservée. */
+    boolean recoveredCorrupt = false;
 
     Store(Context ctx) {
         prefs = ctx.getSharedPreferences(PREFS, Context.MODE_PRIVATE);
@@ -243,7 +247,16 @@ final class Store {
             save();
         } else {
             try { loadFromJson(new JSONObject(raw)); }
-            catch (JSONException e) { /* données illisibles : on repart propre, sans planter */ }
+            catch (JSONException e) {
+                // Jamais d'écrasement silencieux : le JSON illisible est gardé
+                // sous une clé de secours avant toute sauvegarde suivante.
+                recoveredCorrupt = true;
+                try {
+                    prefs.edit().putString(KEY + "_corrupt_backup", raw)
+                            .putLong(KEY + "_corrupt_at", System.currentTimeMillis())
+                            .apply();
+                } catch (Exception ignored) { }
+            }
         }
     }
 
@@ -390,6 +403,7 @@ final class Store {
             WearEntry e = new WearEntry(watchId);
             Watch w = byId(watchId);
             if (w != null) e.tags.addAll(w.tags);
+            applyParticipation(date, e);
             d.entries.add(e);
             equalizeShares(d);
         }
@@ -405,6 +419,54 @@ final class Store {
         for (int i = 0; i < n; i++) {
             d.entries.get(i).share = base + (rest >= 5 ? 5 : 0);
             if (rest >= 5) rest -= 5;
+        }
+    }
+
+    int participation(LocalDate date, String tag) {
+        Integer v = tagParticipation.get(date + "|" + ensureTagName(tag));
+        return v == null ? 0 : v;
+    }
+
+    private String ensureTagName(String tag) {
+        TagDef t = tagDef(tag);
+        return t != null ? t.name : normalizeTag(tag);
+    }
+
+    /** Marque participé (1), décliné (-1) ou efface (0) pour date+tag.
+     *  Participé ajoute le tag aux entrées du jour, décliné le retire. */
+    void setParticipation(LocalDate date, String tag, int state) {
+        String name = ensureTag(tag);
+        if (name.isEmpty()) return;
+        String key = date + "|" + name;
+        if (state == 0) tagParticipation.remove(key);
+        else tagParticipation.put(key, state > 0 ? 1 : -1);
+        WearDay d = wear.get(date.toString());
+        if (d != null && state != 0) {
+            for (WearEntry e : d.entries) {
+                if (state > 0) { if (!e.tags.contains(name)) e.tags.add(name); }
+                else e.tags.remove(name);
+            }
+        }
+    }
+
+    /** Symboles ✔/✖ du jour, un par tag à rappel marqué, ordre alphabétique. */
+    String participationMarks(LocalDate date) {
+        List<String> keys = new ArrayList<>();
+        for (String k : tagParticipation.keySet())
+            if (k.startsWith(date + "|")) keys.add(k);
+        keys.sort(String::compareTo);
+        StringBuilder out = new StringBuilder();
+        for (String k : keys) out.append(tagParticipation.get(k) > 0 ? "✔" : "✖");
+        return out.toString();
+    }
+
+    /** Applique les états du jour à une entrée nouvellement ajoutée. */
+    private void applyParticipation(LocalDate date, WearEntry e) {
+        for (Map.Entry<String, Integer> en : tagParticipation.entrySet()) {
+            if (!en.getKey().startsWith(date + "|")) continue;
+            String name = en.getKey().substring(date.toString().length() + 1);
+            if (en.getValue() > 0) { if (!e.tags.contains(name)) e.tags.add(name); }
+            else e.tags.remove(name);
         }
     }
 
@@ -431,18 +493,11 @@ final class Store {
                 if (w != null) e.tags.addAll(w.tags);
             }
             e.share = shares != null ? shares.getOrDefault(id, 0) : 0;
+            applyParticipation(date, e);
             d.entries.add(e);
         }
         if (d.entries.size() == 1) d.entries.get(0).share = 100;
         wear.put(date.toString(), d);
-    }
-
-    void clearDay(LocalDate date) { wear.remove(date.toString()); }
-
-    int wearCount(String watchId) {
-        int n = 0;
-        for (WearDay d : wear.values()) if (d.has(watchId)) n++;
-        return n;
     }
 
     /** Jours portés pondérés par la proportion de chaque journée. */
@@ -483,7 +538,7 @@ final class Store {
     JSONObject toJson() throws JSONException {
         JSONObject root = new JSONObject();
         root.put("app", "Watch Drawer");
-        root.put("version", 7);
+        root.put("version", 8);
         JSONArray arr = new JSONArray();
         for (Watch w : watches) arr.put(w.toJson());
         root.put("watches", arr);
@@ -552,6 +607,11 @@ final class Store {
             resArr.put(ro);
         }
         root.put("reserveTests", resArr);
+        JSONObject partObj = new JSONObject();
+        for (Map.Entry<String, Integer> e : tagParticipation.entrySet()) {
+            partObj.put(e.getKey(), e.getValue());
+        }
+        root.put("tagParticipation", partObj);
         return root;
     }
 
@@ -564,6 +624,7 @@ final class Store {
         accuracyPoints.clear();
         accuracySeries.clear();
         reserveTests.clear();
+        tagParticipation.clear();
         JSONArray boxArr = root.optJSONArray("boxes");
         if (boxArr != null) {
             for (int i = 0; i < boxArr.length(); i++) {
@@ -674,6 +735,20 @@ final class Store {
                         d.entries.add(en);
                     }
                     if (!d.entries.isEmpty()) wear.put(date, d);
+                }
+            }
+        }
+        JSONObject partObj = root.optJSONObject("tagParticipation");
+        if (partObj != null) {
+            JSONArray pkeys = partObj.names();
+            if (pkeys != null) for (int i = 0; i < pkeys.length(); i++) {
+                String k = pkeys.optString(i);
+                int v = partObj.optInt(k, 0);
+                int sep = k.indexOf('|');
+                if (sep > 0 && v != 0) {
+                    String name = ensureTag(k.substring(sep + 1));
+                    if (!name.isEmpty())
+                        tagParticipation.put(k.substring(0, sep) + "|" + name, v > 0 ? 1 : -1);
                 }
             }
         }

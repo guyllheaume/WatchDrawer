@@ -55,7 +55,7 @@ import java.util.Locale;
 import java.util.Map;
 
 /**
- * Watch Drawer alpha 1.5.2 — tiroir, fiche, calendrier, stats.
+ * Watch Drawer 1.7.0 — tiroir, fiche, calendrier, stats.
  * UI 100 % programmatique, aucune dépendance, données 100 % locales.
  * Photos et documents référencés (URI persistante), jamais copiés.
  */
@@ -79,14 +79,6 @@ public class MainActivity extends Activity {
             {"Vert bouteille", 0xFF122019, 0xFF1D3026, 0xFF243B2E, 0xFF42604E, 0xFF182820, 0xFF2A4436},
             {"Copper", 0xFF33190D, 0xFF4E2A16, 0xFF5C341E, 0xFFC47B4A, 0xFF3E2010, 0xFF6B3E22},
     };
-    static final Object[][] ACCENT_OPTIONS = {
-            {"Champagne", 0xFFE0C184},
-            {"Cuivre", 0xFFD98A5F},
-            {"Turquoise", 0xFF39D0C4},
-            {"Bordeaux", 0xFFC96A7A},
-            {"Argent", 0xFFCFD6DD},
-    };
-
     static final Object[][] LIGHT_BG_OPTIONS = {
             {"Blanc naturel", 0xFFFAF7F0, 0xFFFFFDF8, 0xFFF1EADC, 0xFFFBF4E3},
             {"Coquille d’œuf", 0xFFEBD9B4, 0xFFF6EAD0, 0xFFE2CFA3, 0xFFF3E9D2},
@@ -112,11 +104,6 @@ public class MainActivity extends Activity {
     private boolean calendarTagAnd = true;
     private Typeface garamond, garamondBold, garamondItalic;
     private String focusField = ""; // champ à caler à l’ouverture de l’édition
-    private int lightBgIndex = 1;   // 0 blanc naturel, 1 coquille d’œuf
-    private int inkIndex = 0;       // encre du thème clair : havane…
-    private int bgIndex = 0;        // havane
-    private int accentIndex = 1;    // ancien accent, conservé mais invisible
-    private int darkSecondaryIndex = 0; // sombre : 0 coquille d’œuf, 1 blanc naturel
     private int density = 2;        // 2, 3, 4 par ligne, 1 = liste, 5 = boîte
     private final List<Integer> displayOrder = new ArrayList<>();
     private int zoomPct = 100;      // zoom d'interface 85-115 %
@@ -134,18 +121,19 @@ public class MainActivity extends Activity {
     /** EB Garamond embarquée, licence OFL dans assets/licenses. Repli serif système. */
     private Typeface garamond(boolean bold, boolean italic) {
         try {
+            // Même ressource res/font que le widget : une seule copie dans l'APK.
             if (italic) {
-                if (garamondItalic == null) garamondItalic = Typeface.createFromAsset(
-                        getAssets(), "fonts/EBGaramond-Italic.ttf");
+                if (garamondItalic == null)
+                    garamondItalic = getResources().getFont(R.font.eb_garamond_italic);
                 return garamondItalic;
             }
             if (bold) {
-                if (garamondBold == null) garamondBold = Typeface.createFromAsset(
-                        getAssets(), "fonts/EBGaramond-Bold.ttf");
+                if (garamondBold == null)
+                    garamondBold = getResources().getFont(R.font.eb_garamond_bold);
                 return garamondBold;
             }
-            if (garamond == null) garamond = Typeface.createFromAsset(
-                    getAssets(), "fonts/EBGaramond-Regular.ttf");
+            if (garamond == null)
+                garamond = getResources().getFont(R.font.eb_garamond);
             return garamond;
         } catch (Exception e) {
             return Typeface.create("serif", italic ? Typeface.ITALIC
@@ -500,13 +488,11 @@ public class MainActivity extends Activity {
     private void loadAppearance() {
         uiPrefs = getSharedPreferences("ui", MODE_PRIVATE);
         themeMode = clamp(uiPrefs.getInt("theme", 0), 3);
-        lightBgIndex = clamp(uiPrefs.getInt("lightBg", 1), LIGHT_BG_OPTIONS.length);
-        inkIndex = clamp(uiPrefs.getInt("ink", 0), INK_OPTIONS.length);
-        bgIndex = clamp(uiPrefs.getInt("bg", 0), BG_OPTIONS.length);
-        accentIndex = clamp(uiPrefs.getInt("accent", 1), ACCENT_OPTIONS.length);
-        darkSecondaryIndex = clamp(uiPrefs.getInt("darkSecondary", 0), 2);
-        materialIndex = clamp(uiPrefs.getInt("material", inkIndex), INK_OPTIONS.length);
-        paperIndex = clamp(uiPrefs.getInt("paper", lightBgIndex), 2);
+        // Migration douce : material/paper reprennent les anciennes clés ink/lightBg.
+        materialIndex = clamp(uiPrefs.getInt("material",
+                clamp(uiPrefs.getInt("ink", 0), INK_OPTIONS.length)), INK_OPTIONS.length);
+        paperIndex = clamp(uiPrefs.getInt("paper",
+                clamp(uiPrefs.getInt("lightBg", 1), 2)), 2);
         fontMode = clamp(uiPrefs.getInt("font", 0), 2);
         userName = uiPrefs.getString("userName", "");
         reminderMorningOn = uiPrefs.getBoolean("reminderMorningOn", true);
@@ -603,10 +589,10 @@ public class MainActivity extends Activity {
     }
 
     private void saveAppearance() {
-        uiPrefs.edit().putInt("theme", themeMode).putInt("lightBg", lightBgIndex)
-                .putInt("ink", inkIndex)
-                .putInt("bg", bgIndex).putInt("accent", accentIndex)
-                .putInt("darkSecondary", darkSecondaryIndex)
+        uiPrefs.edit().putInt("theme", themeMode)
+                .remove("lightBg").remove("ink").remove("bg").remove("accent")
+                .remove("darkSecondary").remove("reminderDismissedMorning")
+                .remove("reminderDismissedEvening")
                 .putInt("material", materialIndex).putInt("paper", paperIndex)
                 .putInt("font", fontMode)
                 .putInt("density", density).putInt("zoom", zoomPct).putInt("lang", langMode)
@@ -615,6 +601,7 @@ public class MainActivity extends Activity {
                 .putBoolean("reminderEveningOn", reminderEveningOn)
                 .putString("reminderMorningTime", reminderMorningTime)
                 .putString("reminderEveningTime", reminderEveningTime).apply();
+        syncWidgetToday(); // police/langue du widget suivent le réglage
     }
 
     /** Repeint le chrome (fond, menu) puis reconstruit l'écran courant. */
@@ -660,7 +647,12 @@ public class MainActivity extends Activity {
     private String pendingWatchId = null;
     private LocalDate pendingDay = null;
 
-    private final Map<String, Bitmap> thumbCache = new HashMap<>();
+    private final android.util.LruCache<String, Bitmap> thumbCache =
+            new android.util.LruCache<String, Bitmap>(24 * 1024) {
+                @Override protected int sizeOf(String key, Bitmap bmp) {
+                    return Math.max(1, bmp.getByteCount() / 1024); // borne ~24 Mo
+                }
+            };
 
 
     private void maybeAutoBackup() {
@@ -738,7 +730,58 @@ public class MainActivity extends Activity {
 
         setContentView(rootView);
         applyStatusBarAppearance();
+        handleWidgetIntent(getIntent());
+        syncWidgetToday();
+        if (store.recoveredCorrupt) {
+            toast("Données locales illisibles : copie de secours conservée, "
+                    + "importe ta sauvegarde pour restaurer.");
+        }
+    }
+
+    @Override protected void onNewIntent(Intent intent) {
+        super.onNewIntent(intent);
+        setIntent(intent);
+        handleWidgetIntent(intent);
+    }
+
+    @Override protected void onPause() {
+        super.onPause();
+        syncWidgetToday();
+    }
+
+    /** Écrit le nom léger de la montre du jour pour le widget (jamais de photo/données). */
+    private void syncWidgetToday() {
+        try {
+            if (store == null) return;
+            LocalDate today = LocalDate.now();
+            WearDay day = store.day(today);
+            java.util.List<String> names = new ArrayList<>();
+            if (day != null) for (WearEntry e : day.entries) {
+                Watch w = store.byId(e.watchId);
+                if (w != null) names.add(w.title());
+            }
+            String label = names.isEmpty() ? ""
+                    : names.get(0) + (names.size() > 1 ? " +" + (names.size() - 1) : "");
+            SharedPreferences wp = getSharedPreferences("widget", MODE_PRIVATE);
+            if (!label.equals(wp.getString("todayName", ""))
+                    || !today.toString().equals(wp.getString("todayDate", ""))
+                    || wp.getInt("fontMode", -1) != fontMode
+                    || wp.getInt("langMode", -1) != langMode) {
+                wp.edit().putString("todayName", label)
+                        .putString("todayDate", today.toString())
+                        .putInt("fontMode", fontMode)
+                        .putInt("langMode", langMode).apply();
+                TodayWidget.updateAll(this);
+            }
+        } catch (Exception ignored) { }
+    }
+
+    private void handleWidgetIntent(Intent intent) {
         show("tiroir");
+        if (intent != null && intent.getBooleanExtra("chooseToday", false)) {
+            // Widget unique : ouvrir directement le sélecteur existant du jour.
+            content.post(() -> chooseWatchForDay(LocalDate.now()));
+        }
     }
 
     @Override
@@ -812,6 +855,7 @@ public class MainActivity extends Activity {
     private int pendingCalAnim = 0;   // -1/1 glisser calendrier, 2 fondu, 0 aucun
 
     private void show(String target) {
+        syncWidgetToday();
         boolean tabChange = !target.equals(screen);
         preserveScroll = !tabChange;
         if (currentScroll != null) scrollPositions.put(screen, currentScroll.getScrollY());
@@ -906,9 +950,32 @@ public class MainActivity extends Activity {
 
     int dp(int v) { return Math.round(v * getResources().getDisplayMetrics().density * zoom()); }
 
+    /** ✔/✖ absents du subset Garamond : seul le symbole passe en police
+     *  système grasse, le reste du texte garde la police choisie. */
+    private CharSequence glyphSafe(String s) {
+        if (fontMode != 1 || s == null
+                || !(s.contains("✔") || s.contains("✖")
+                     || s.contains("✓") || s.contains("✕"))) return s;
+        android.text.SpannableString out = new android.text.SpannableString(s);
+        for (int i = 0; i < s.length(); i++) {
+            char c = s.charAt(i);
+            if (c == '✔' || c == '✖' || c == '✓' || c == '✕') {
+                out.setSpan(new android.text.style.MetricAffectingSpan() {
+                    @Override public void updateDrawState(android.text.TextPaint tp) {
+                        tp.setTypeface(Typeface.DEFAULT_BOLD);
+                    }
+                    @Override public void updateMeasureState(android.text.TextPaint tp) {
+                        tp.setTypeface(Typeface.DEFAULT_BOLD);
+                    }
+                }, i, i + 1, android.text.Spanned.SPAN_EXCLUSIVE_EXCLUSIVE);
+            }
+        }
+        return out;
+    }
+
     TextView text(String s, float size, int color, boolean bold) {
         TextView tv = new TextView(this);
-        tv.setText(tr(s));
+        tv.setText(glyphSafe(tr(s)));
         tv.setTextSize(size * zoom());
         tv.setTextColor(color);
         tv.setTypeface(appTypeface(bold));
@@ -956,13 +1023,23 @@ public class MainActivity extends Activity {
 
     Button button(String label, boolean primary) {
         Button b = new Button(this);
-        b.setText(tr(label));
+        b.setText(glyphSafe(tr(label)));
         b.setAllCaps(false);
         b.setTextSize(14 * zoom());
         b.setTextColor(primary ? GOLD_DARK : TEXT);
         b.setTypeface(appTypeface(true));
         b.setBackground(rounded(primary ? GOLD : SURFACE2, primary ? 0 : BORDER, 999));
         b.setPadding(dp(16), dp(10), dp(16), dp(10));
+        return b;
+    }
+
+    /** Chip ✔/✖ allongé et peu haut, police choisie (symbole en repli système). */
+    Button partChip(String label, boolean active, int heightDp) {
+        Button b = button(label, active);
+        b.setTextSize((fontMode == 1 ? 15f : 14f) * zoom());
+        b.setPadding(dp(10), 0, dp(10), 0);
+        b.setMinHeight(0);
+        b.setMinimumHeight(0);
         return b;
     }
 
@@ -1622,42 +1699,42 @@ public class MainActivity extends Activity {
             String nowTime = String.format(Locale.ROOT, "%02d:%02d",
                     java.time.LocalTime.now().getHour(), java.time.LocalTime.now().getMinute());
             boolean morningDue = reminderMorningOn
-                    && nowTime.compareTo(reminderMorningTime) >= 0
-                    && !uiPrefs.getString("reminderDismissedMorning", "")
-                            .equals(LocalDate.now().toString());
+                    && nowTime.compareTo(reminderMorningTime) >= 0;
             boolean eveningDue = reminderEveningOn
-                    && nowTime.compareTo(reminderEveningTime) >= 0
-                    && !uiPrefs.getString("reminderDismissedEvening", "")
-                            .equals(LocalDate.now().toString());
+                    && nowTime.compareTo(reminderEveningTime) >= 0;
             if (morningDue || eveningDue) {
                 for (TagDef t : store.tagBank) {
                     if (t.weekday != dow) continue;
                     if (t.moment == 2 && !eveningDue) continue;
                     if (t.moment != 2 && !morningDue) continue;
-                    LinearLayout banner = card(HERO, GOLD);
-                    banner.addView(text("Aujourd’hui, c’est le jour du #" + t.name,
-                            16, TEXT, true));
-                    StringBuilder names = new StringBuilder();
-                    for (Watch w : store.watches) {
-                        if (!w.tags.contains(t.name)) continue;
-                        if (names.length() > 0) names.append(" · ");
-                        names.append(w.title());
-                    }
-                    banner.addView(text(names.length() > 0 ? names.toString()
-                            : "Aucune montre ne porte encore ce tag.",
-                            13, TEXT2, false));
-                    spacer(banner, 8);
-                    Button dismiss = button("C’est noté", false);
-                    dismiss.setOnClickListener(v -> {
-                        SharedPreferences.Editor ed = uiPrefs.edit();
-                        if (morningDue) ed.putString("reminderDismissedMorning",
-                                LocalDate.now().toString());
-                        if (eveningDue) ed.putString("reminderDismissedEvening",
-                                LocalDate.now().toString());
-                        ed.apply();
+                    if (store.participation(LocalDate.now(), t.name) != 0) continue;
+                    LinearLayout banner = new LinearLayout(this);
+                    banner.setOrientation(LinearLayout.HORIZONTAL);
+                    banner.setGravity(Gravity.CENTER_VERTICAL);
+                    banner.setBackground(rounded(SURFACE, BORDER, 999));
+                    banner.setPadding(dp(14), dp(6), dp(6), dp(6));
+                    TextView tagLab = text("#" + t.name, 14, TEXT, true);
+                    tagLab.setSingleLine(true);
+                    tagLab.setEllipsize(TextUtils.TruncateAt.END);
+                    banner.addView(tagLab, new LinearLayout.LayoutParams(0,
+                            ViewGroup.LayoutParams.WRAP_CONTENT, 1f));
+                    Button join = partChip("✔", false, 36);
+                    join.setContentDescription(tr("Je participe"));
+                    join.setOnClickListener(v -> {
+                        store.setParticipation(LocalDate.now(), t.name, 1);
+                        store.save();
                         show("tiroir");
                     });
-                    banner.addView(dismiss, matchWrap());
+                    Button skip = partChip("✖", false, 36);
+                    skip.setContentDescription(tr("Pas cette fois"));
+                    skip.setOnClickListener(v -> {
+                        store.setParticipation(LocalDate.now(), t.name, -1);
+                        store.save();
+                        show("tiroir");
+                    });
+                    banner.addView(join, new LinearLayout.LayoutParams(dp(58), dp(36)));
+                    spacerH(banner, 6);
+                    banner.addView(skip, new LinearLayout.LayoutParams(dp(58), dp(36)));
                     page.addView(banner, matchWrap());
                     spacer(page, 12);
                 }
@@ -2899,8 +2976,10 @@ public class MainActivity extends Activity {
                         isToday ? GOLD : BORDER, 18));
                 rowCard.setPadding(dp(12), dp(10), dp(12), dp(10));
                 LinearLayout infos = column();
+                String weekMarks = store.participationMarks(date);
                 infos.addView(text(dow[i] + " " + date.getDayOfMonth()
-                        + (isToday ? " · aujourd’hui" : ""), 14, TEXT, true));
+                        + (isToday ? " · aujourd’hui" : "")
+                        + (weekMarks.isEmpty() ? "" : "  " + weekMarks), 14, TEXT, true));
                 if (wd == null || wd.entries.isEmpty()) {
                     infos.addView(text("Rien de renseigné", 12.5f, TEXT2, false));
                 } else {
@@ -2982,9 +3061,24 @@ public class MainActivity extends Activity {
                     WearDay wd = store.day(date);
                     cell.setBackground(rounded(isToday ? HERO : SURFACE,
                             isToday ? GOLD : BORDER, 12));
+                    android.widget.FrameLayout numRow = new android.widget.FrameLayout(this);
                     TextView num = text(String.valueOf(dayNum), 13, TEXT, isToday);
                     num.setGravity(Gravity.CENTER);
-                    cell.addView(num);
+                    numRow.addView(num, new android.widget.FrameLayout.LayoutParams(
+                            ViewGroup.LayoutParams.MATCH_PARENT,
+                            ViewGroup.LayoutParams.WRAP_CONTENT));
+                    String marks = store.participationMarks(date);
+                    if (!marks.isEmpty()) {
+                        TextView markTv = text(marks, 9, TEXT, true);
+                        markTv.setGravity(Gravity.END);
+                        android.widget.FrameLayout.LayoutParams mlp =
+                                new android.widget.FrameLayout.LayoutParams(
+                                        ViewGroup.LayoutParams.WRAP_CONTENT,
+                                        ViewGroup.LayoutParams.WRAP_CONTENT);
+                        mlp.gravity = Gravity.END | Gravity.TOP;
+                        numRow.addView(markTv, mlp);
+                    }
+                    cell.addView(numRow, matchWrap());
                     WearEntry match = matchingEntry(wd);
                     Watch w = match != null ? store.byId(match.watchId) : null;
                     if (w != null) {
@@ -3069,6 +3163,48 @@ public class MainActivity extends Activity {
         String label = date.format(DateTimeFormatter.ofPattern("EEEE d MMMM yyyy", loc()));
         page.addView(title(label.substring(0, 1).toUpperCase(loc()) + label.substring(1)));
         spacer(page, 12);
+
+        // Rappels de tag du jour : ✔ participé / ✖ décliné, modifiable après coup.
+        {
+            List<TagDef> dueTags = new ArrayList<>();
+            for (TagDef t : store.tagBank)
+                if (t.weekday == date.getDayOfWeek().getValue()) dueTags.add(t);
+            if (!dueTags.isEmpty()) {
+                LinearLayout partCard = card(SURFACE, BORDER);
+                partCard.addView(text("Rappel du jour", 16, TEXT, true));
+                partCard.addView(text("✔ si tu participes, ✖ si tu passes. "
+                        + "Touche à nouveau pour effacer.", 12.5f, TEXT2, false));
+                spacer(partCard, 8);
+                for (TagDef t : dueTags) {
+                    int state = store.participation(date, t.name);
+                    TextView lab = text("#" + t.name
+                            + (state > 0 ? "  ✔" : state < 0 ? "  ✖" : ""),
+                            15, TEXT, true);
+                    lab.setSingleLine(true);
+                    partCard.addView(lab, matchWrap());
+                    spacer(partCard, 6);
+                    LinearLayout row = new LinearLayout(this);
+                    row.setOrientation(LinearLayout.HORIZONTAL);
+                    Button yes = partChip("✔  Je participe", state > 0, 40);
+                    yes.setOnClickListener(v -> {
+                        store.setParticipation(date, t.name, state > 0 ? 0 : 1);
+                        store.save(); show("jour");
+                    });
+                    Button no = partChip("✖  Pas cette fois", state < 0, 40);
+                    no.setOnClickListener(v -> {
+                        store.setParticipation(date, t.name, state < 0 ? 0 : -1);
+                        store.save(); show("jour");
+                    });
+                    row.addView(yes, new LinearLayout.LayoutParams(0, dp(40), 1f));
+                    spacerH(row, 8);
+                    row.addView(no, new LinearLayout.LayoutParams(0, dp(40), 1f));
+                    partCard.addView(row, matchWrap());
+                    spacer(partCard, 10);
+                }
+                page.addView(partCard, matchWrap());
+                spacer(page, 12);
+            }
+        }
 
         WearDay wd = store.day(date);
         if (wd == null || wd.entries.isEmpty()) {
@@ -3358,6 +3494,17 @@ public class MainActivity extends Activity {
                 }).show();
     }
 
+    private boolean inStatsPeriod(LocalDate d, LocalDate now) {
+        if (statsPeriod == 3) return true;
+        if (statsPeriod == 2) return d.getYear() == now.getYear();
+        if (statsPeriod == 1) return YearMonth.from(d).equals(YearMonth.from(now));
+        if (statsPeriod == 0) return !d.isBefore(now.minusDays(6)) && !d.isAfter(now);
+        LocalDate from = parseFr(uiPrefs.getString("statsFrom", ""));
+        LocalDate to = uiPrefs.getBoolean("statsToToday", true) ? now
+                : parseFr(uiPrefs.getString("statsTo", ""));
+        return from != null && to != null && !d.isBefore(from) && !d.isAfter(to);
+    }
+
     private boolean statShown(String key) {
         return uiPrefs.getBoolean("stat_" + key, true);
     }
@@ -3371,6 +3518,8 @@ public class MainActivity extends Activity {
         labels.put("box", "Par boîte");
         labels.put("tag", "Par tag");
         labels.put("dust", "Elles prennent la poussière");
+        labels.put("streak", "Plus longue série");
+        labels.put("duo", "Duo favori");
         org.json.JSONArray customs = customStats();
         for (int i = 0; i < customs.length(); i++) {
             org.json.JSONObject o = customs.optJSONObject(i);
@@ -3378,7 +3527,7 @@ public class MainActivity extends Activity {
         }
         List<String> order = new ArrayList<>();
         for (String part : uiPrefs.getString("statOrder",
-                "movement,size,rotation,cost,box,tag,dust").split(",")) {
+                "movement,size,rotation,cost,box,tag,dust,streak,duo").split(",")) {
             if (labels.containsKey(part.trim()) && !order.contains(part.trim())) order.add(part.trim());
         }
         for (String k : labels.keySet()) if (!order.contains(k)) order.add(k);
@@ -3485,6 +3634,36 @@ public class MainActivity extends Activity {
         return tv;
     }
 
+    /** Ligne duo : les deux noms graissés et cliquables, texte replié dans la carte. */
+    private TextView duoLine(Watch a, Watch b, String suffix, int color) {
+        TextView tv = text("", 13.5f, color, false);
+        String full = a.title() + " + " + b.title() + tr(suffix);
+        android.text.SpannableString span = new android.text.SpannableString(full);
+        int[][] ranges = {{full.indexOf(a.title()), a.title().length()},
+                {full.indexOf(b.title(), Math.max(0, full.indexOf(a.title())
+                        + a.title().length())), b.title().length()}};
+        Watch[] watches = {a, b};
+        for (int i = 0; i < 2; i++) {
+            int start = ranges[i][0];
+            if (start < 0) continue;
+            span.setSpan(new android.text.style.StyleSpan(android.graphics.Typeface.BOLD),
+                    start, start + ranges[i][1],
+                    android.text.Spanned.SPAN_EXCLUSIVE_EXCLUSIVE);
+            final Watch w = watches[i];
+            span.setSpan(new android.text.style.ClickableSpan() {
+                @Override public void onClick(View v) { showWatchMini(w); }
+                @Override public void updateDrawState(android.text.TextPaint ds) {
+                    ds.setUnderlineText(false);
+                }
+            }, start, start + ranges[i][1],
+                    android.text.Spanned.SPAN_EXCLUSIVE_EXCLUSIVE);
+        }
+        tv.setText(span);
+        tv.setMovementMethod(android.text.method.LinkMovementMethod.getInstance());
+        tv.setHighlightColor(0x00000000);
+        return tv;
+    }
+
     private void showWatchMini(Watch w) {
         LinearLayout box = column();
         box.addView(watchVisual(w, 170), matchWrap());
@@ -3583,7 +3762,7 @@ public class MainActivity extends Activity {
                         o.put("id", "c" + System.currentTimeMillis());
                         arr.put(o);
                         String ord = uiPrefs.getString("statOrder",
-                                "movement,size,rotation,cost,box,tag,dust");
+                                "movement,size,rotation,cost,box,tag,dust,streak,duo");
                         uiPrefs.edit().putString("statOrder",
                                 o.optString("id") + "," + ord).apply();
                         uiPrefs.edit().putString("customStats", arr.toString()).apply();
@@ -3638,7 +3817,7 @@ public class MainActivity extends Activity {
                         arr.put(o);
                         uiPrefs.edit().putString("customStats", arr.toString()).apply();
                         String ord = uiPrefs.getString("statOrder",
-                                "movement,size,rotation,cost,box,tag,dust");
+                                "movement,size,rotation,cost,box,tag,dust,streak,duo");
                         uiPrefs.edit().putString("statOrder",
                                 o.optString("id") + "," + ord).apply();
                     } catch (Exception ignored) { }
@@ -3771,7 +3950,7 @@ public class MainActivity extends Activity {
         page.addView(shownRow, matchWrap());
         spacer(page, 2);
 
-        Map<String, View> statCards = new HashMap<>();
+        Map<String, View> statCards = new java.util.LinkedHashMap<>();
         // Jours portés dans la période
         LocalDate now = LocalDate.now();
         List<Map.Entry<LocalDate, Watch>> entries = new ArrayList<>();
@@ -3779,18 +3958,7 @@ public class MainActivity extends Activity {
         for (Map.Entry<String, WearDay> e : store.wear.entrySet()) {
             LocalDate d;
             try { d = LocalDate.parse(e.getKey()); } catch (Exception ex) { continue; }
-            boolean in;
-            if (statsPeriod == 3) in = true;
-            else if (statsPeriod == 2) in = d.getYear() == now.getYear();
-            else if (statsPeriod == 1) in = YearMonth.from(d).equals(YearMonth.from(now));
-            else if (statsPeriod == 0) in = !d.isBefore(now.minusDays(6)) && !d.isAfter(now);
-            else {
-                LocalDate from = parseFr(uiPrefs.getString("statsFrom", ""));
-                LocalDate to = uiPrefs.getBoolean("statsToToday", true) ? now
-                        : parseFr(uiPrefs.getString("statsTo", ""));
-                in = from != null && to != null && !d.isBefore(from) && !d.isAfter(to);
-            }
-            if (!in) continue;
+            if (!inStatsPeriod(d, now)) continue;
             for (WearEntry en : e.getValue().entries) {
                 Watch w = store.byId(en.watchId);
                 if (w != null && w.countsInWearStats()) {
@@ -4008,10 +4176,26 @@ public class MainActivity extends Activity {
                 List<TagDef> sortedTags = new ArrayList<>(store.tagBank);
                 sortedTags.sort((a, b) -> Double.compare(
                         perTag.getOrDefault(b.name, 0.0), perTag.getOrDefault(a.name, 0.0)));
+                Map<String, int[]> partCounts = new HashMap<>();
+                for (Map.Entry<String, Integer> pe : store.tagParticipation.entrySet()) {
+                    int sep = pe.getKey().indexOf('|');
+                    if (sep <= 0) continue;
+                    LocalDate pd;
+                    try { pd = LocalDate.parse(pe.getKey().substring(0, sep)); }
+                    catch (Exception ex) { continue; }
+                    if (!inStatsPeriod(pd, now)) continue;
+                    int[] c = partCounts.computeIfAbsent(
+                            pe.getKey().substring(sep + 1), k -> new int[2]);
+                    if (pe.getValue() > 0) c[0]++; else c[1]++;
+                }
                 for (TagDef t : sortedTags) {
                     double n = perTag.getOrDefault(t.name, 0.0);
+                    int[] c = partCounts.get(t.name);
+                    String partSuffix = c != null && (c[0] > 0 || c[1] > 0)
+                            ? " · ✔ " + c[0] + " · ✖ " + c[1] : "";
                     tagCard.addView(text("#" + t.name + " — " + fmtDays(n)
-                            + " jour(s) · " + pct(n, total), 13.5f, TEXT, n > 0));
+                            + " jour(s) · " + pct(n, total) + partSuffix,
+                            13.5f, TEXT, n > 0));
                     spacer(tagCard, 5);
                 }
                 statCards.put("tag", tagCard);
@@ -4250,9 +4434,146 @@ public class MainActivity extends Activity {
                 }
                 statCards.put(o.optString("id"), cc);
             }
+            // Stats combinées : plus longue série et duo favori, sur la période choisie.
+            {
+                Map<String, java.util.TreeSet<LocalDate>> daysByWatch = new HashMap<>();
+                Map<LocalDate, List<Watch>> watchesByDay = new HashMap<>();
+                // Série : seule la montre principale du jour compte (plus gros
+                // pourcentage). À égalité de pourcentage, les deux sont principales.
+                Map<LocalDate, Double> bestShareByDay = new HashMap<>();
+                for (int ei = 0; ei < entries.size(); ei++) {
+                    LocalDate d = entries.get(ei).getKey();
+                    bestShareByDay.merge(d, entryShares.get(ei), Math::max);
+                }
+                for (int ei = 0; ei < entries.size(); ei++) {
+                    Map.Entry<LocalDate, Watch> e = entries.get(ei);
+                    if (entryShares.get(ei) >= bestShareByDay.getOrDefault(e.getKey(), 0.0) - 1e-9) {
+                        daysByWatch.computeIfAbsent(e.getValue().id,
+                                k -> new java.util.TreeSet<>()).add(e.getKey());
+                    }
+                    List<Watch> dayList = watchesByDay.computeIfAbsent(e.getKey(),
+                            k -> new ArrayList<>());
+                    boolean already = false;
+                    for (Watch dw : dayList) if (dw.id.equals(e.getValue().id)) already = true;
+                    if (!already) dayList.add(e.getValue());
+                }
+                DateTimeFormatter dayFmt = DateTimeFormatter.ofPattern("d MMM", loc());
+                // Plus longue série de jours d'affilée (égalités toutes affichées, max 5)
+                LinearLayout streakCard = card(SURFACE, BORDER);
+                streakCard.addView(text("Plus longue série", 17, TEXT, true));
+                streakCard.addView(text("Le plus de jours d’affilée avec la même montre principale du jour, sur la période.",
+                        12.5f, TEXT2, false));
+                spacer(streakCard, 8);
+                int bestStreak = 0;
+                List<Object[]> bestRuns = new ArrayList<>();
+                for (Map.Entry<String, java.util.TreeSet<LocalDate>> e : daysByWatch.entrySet()) {
+                    Watch w = store.byId(e.getKey());
+                    if (w == null) continue;
+                    LocalDate runStart = null, prev = null;
+                    int runLen = 0;
+                    for (LocalDate d : e.getValue()) {
+                        if (prev != null && d.equals(prev.plusDays(1))) runLen++;
+                        else { runStart = d; runLen = 1; }
+                        prev = d;
+                        if (runLen > bestStreak) {
+                            bestStreak = runLen; bestRuns.clear();
+                            bestRuns.add(new Object[]{w, runLen, runStart, d});
+                        } else if (runLen == bestStreak && runLen > 0) {
+                            // Ne garder que la fin de chaque série maximale : remplacer
+                            // l'entrée de même montre et même début si elle existe.
+                            boolean replaced = false;
+                            for (int i = 0; i < bestRuns.size(); i++) {
+                                Object[] r = bestRuns.get(i);
+                                if (((Watch) r[0]).id.equals(w.id) && r[2].equals(runStart)) {
+                                    bestRuns.set(i, new Object[]{w, runLen, runStart, d});
+                                    replaced = true;
+                                }
+                            }
+                            if (!replaced) bestRuns.add(new Object[]{w, runLen, runStart, d});
+                        }
+                    }
+                }
+                if (bestRuns.isEmpty()) {
+                    streakCard.addView(text("Pas encore de porté sur la période", 13, TEXT2, false));
+                } else {
+                    int shownRuns = 0;
+                    for (Object[] r : bestRuns) {
+                        if (shownRuns++ >= 5) break;
+                        Watch w = (Watch) r[0];
+                        String when = ((LocalDate) r[2]).equals(r[3])
+                                ? ((LocalDate) r[2]).format(dayFmt)
+                                : ((LocalDate) r[2]).format(dayFmt) + " → "
+                                        + ((LocalDate) r[3]).format(dayFmt);
+                        TextView line = statLine("", w.title(),
+                                " — " + r[1] + " jour(s) d’affilée · " + when,
+                                13.5f, shownRuns == 1 ? GOLD : TEXT);
+                        line.setOnClickListener(v -> showWatchMini(w));
+                        streakCard.addView(line);
+                        spacer(streakCard, 5);
+                    }
+                    if (bestRuns.size() > 5) {
+                        streakCard.addView(text("Égalité entre " + bestRuns.size() + " séries.",
+                                12.5f, TEXT2, false));
+                    }
+                }
+                statCards.put("streak", streakCard);
+
+                // Duo favori : paire portée le même jour le plus souvent
+                LinearLayout duoCard = card(SURFACE, BORDER);
+                duoCard.addView(text("Duo favori", 17, TEXT, true));
+                duoCard.addView(text("Les deux montres portées ensemble le plus souvent, sur la période.",
+                        12.5f, TEXT2, false));
+                spacer(duoCard, 8);
+                Map<String, Integer> pairCounts = new HashMap<>();
+                Map<String, Watch[]> pairWatches = new HashMap<>();
+                for (List<Watch> dayList : watchesByDay.values()) {
+                    for (int i = 0; i < dayList.size(); i++) {
+                        for (int j = i + 1; j < dayList.size(); j++) {
+                            Watch a = dayList.get(i), b = dayList.get(j);
+                            String key = a.id.compareTo(b.id) < 0
+                                    ? a.id + "|" + b.id : b.id + "|" + a.id;
+                            pairCounts.merge(key, 1, Integer::sum);
+                            pairWatches.put(key, new Watch[]{a, b});
+                        }
+                    }
+                }
+                if (pairCounts.isEmpty()) {
+                    duoCard.addView(text("Aucun jour à deux montres sur la période.",
+                            13, TEXT2, false));
+                } else {
+                    List<Map.Entry<String, Integer>> pairs =
+                            new ArrayList<>(pairCounts.entrySet());
+                    pairs.sort((x, y) -> Integer.compare(y.getValue(), x.getValue()));
+                    int bestPair = pairs.get(0).getValue();
+                    int shownPairs = 0;
+                    for (Map.Entry<String, Integer> pe : pairs) {
+                        if (pe.getValue() != bestPair || shownPairs >= 5) break;
+                        shownPairs++;
+                        Watch[] ab = pairWatches.get(pe.getKey());
+                        // Une seule ligne de texte qui se replie dans la carte, comme
+                        // les autres stats. L'ancien LinearLayout horizontal mesurait
+                        // les noms longs sans largeur bornée : le dernier enfant était
+                        // écrasé, la ligne devenait immense et le texte centré
+                        // verticalement tombait hors de l'écran (carte vide en 1.6.1).
+                        TextView line = duoLine(ab[0], ab[1],
+                                " — " + pe.getValue() + " jour(s) ensemble",
+                                shownPairs == 1 ? GOLD : TEXT);
+                        duoCard.addView(line, matchWrap());
+                        spacer(duoCard, 5);
+                    }
+                    int tieCount = 0;
+                    for (Map.Entry<String, Integer> pe : pairs)
+                        if (pe.getValue() == bestPair) tieCount++;
+                    if (tieCount > 5) {
+                        duoCard.addView(text("Égalité entre " + tieCount + " duos.",
+                                12.5f, TEXT2, false));
+                    }
+                }
+                statCards.put("duo", duoCard);
+            }
             List<String> seen = new ArrayList<>();
             for (String key : uiPrefs.getString("statOrder",
-                    "movement,size,rotation,cost,box,tag,dust").split(",")) {
+                    "movement,size,rotation,cost,box,tag,dust,streak,duo").split(",")) {
                 View c = statCards.get(key.trim());
                 if (c != null && statShown(key.trim()) && !seen.contains(key.trim())) {
                     seen.add(key.trim());
@@ -5127,7 +5448,7 @@ public class MainActivity extends Activity {
 
         LinearLayout about = card(SURFACE, BORDER);
         about.addView(text("À propos", 16, TEXT, true));
-        about.addView(text("Watch Drawer alpha 1.5.2\n"
+        about.addView(text("Watch Drawer 1.7.0\n"
                 + "Ton tiroir à montres, ton journal de porté, tes papiers.\n"
                 + "Précision longue durée par points de synchronisation, sans micro.\n"
                 + "Police EB Garamond, SIL Open Font License 1.1, licence incluse dans l’appli.",
@@ -5272,7 +5593,16 @@ public class MainActivity extends Activity {
                             String k = keys.next();
                             Object v = settings.opt(k);
                             if (v instanceof Boolean) ed.putBoolean(k, (Boolean) v);
-                            else if (v instanceof Number) ed.putInt(k, ((Number) v).intValue());
+                            else if (v instanceof Float || v instanceof Double)
+                                ed.putFloat(k, ((Number) v).floatValue());
+                            else if (v instanceof Number) {
+                                long lv = ((Number) v).longValue();
+                                // autoBackupLast est un timestamp long : jamais tronqué.
+                                if (k.equals("autoBackupLast")
+                                        || lv > Integer.MAX_VALUE || lv < Integer.MIN_VALUE)
+                                    ed.putLong(k, lv);
+                                else ed.putInt(k, (int) lv);
+                            }
                             else if (v != null) ed.putString(k, v.toString());
                         }
                         ed.apply();
@@ -5280,7 +5610,8 @@ public class MainActivity extends Activity {
                         applyPalette();
                         if (rootView != null) rootView.setBackgroundColor(BG);
                     }
-                    thumbCache.clear();
+                    thumbCache.evictAll();
+                    syncWidgetToday();
                     toast("Sauvegarde importée : " + store.watches.size() + " montres");
                     show("tiroir");
                 } catch (Exception e) {

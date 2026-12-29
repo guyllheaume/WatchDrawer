@@ -1,0 +1,23 @@
+<?xml version="1.0" encoding="utf-8"?>
+<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    android:id="@+id/widget_root" android:layout_width="match_parent"
+    android:layout_height="match_parent" android:orientation="horizontal"
+    android:gravity="center_vertical" android:background="@drawable/widget_pill"
+    android:paddingLeft="12dp" android:paddingRight="12dp"
+    android:paddingTop="8dp" android:paddingBottom="8dp">
+    <ImageView android:id="@+id/widget_image" android:layout_width="30dp"
+        android:layout_height="30dp" android:scaleType="centerCrop"
+        android:src="@mipmap/ic_launcher"/>
+    <LinearLayout android:layout_width="0dp" android:layout_weight="1"
+        android:layout_height="wrap_content" android:orientation="vertical"
+        android:layout_marginLeft="8dp">
+        <TextView android:id="@+id/widget_title" android:layout_width="match_parent"
+            android:layout_height="wrap_content" android:textColor="@color/widget_title"
+            android:textSize="13sp" android:textStyle="bold" android:maxLines="1"
+            android:ellipsize="end" android:text="Montre du jour"/>
+        <TextView android:id="@+id/widget_subtitle" android:layout_width="match_parent"
+            android:layout_height="wrap_content" android:textColor="@color/widget_subtitle"
+            android:textSize="11sp" android:maxLines="1" android:ellipsize="end"
+            android:text="Toucher pour choisir"/>
+    </LinearLayout>
+</LinearLayout>
