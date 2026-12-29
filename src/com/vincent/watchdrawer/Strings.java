@@ -13,6 +13,21 @@ final class Strings {
     static {
         String[][] pairs = {
             {"Tiroir", "Drawer"},
+        {"Montre 1", "Watch 1"}, {"Montre 2", "Watch 2"},
+        {"Duel de montres", "Watch duel"}, {"Créer le duel", "Create duel"},
+        {"⚔ Duel", "⚔ Duel"}, {"Jours portés", "Days worn"},
+        {"Part de la période", "Share of period"}, {"Prix d’achat", "Purchase price"},
+        {"Dernier porté", "Last worn"}, {"jamais", "never"},
+        {"Montre remontée à fond : TOP départ, ou saisis jour et heure. Quand elle s’arrête, TOP arrêt sur le test en cours.", "Fully wound watch: TOP start, or enter day and time. When it stops, TOP stop on the running test."},
+        {"Jour de départ (JJ/MM/AAAA)", "Start day (DD/MM/YYYY)"},
+        {"Heure de départ (HH:MM)", "Start time (HH:MM)"},
+        {"TOP départ, remontée à fond", "TOP start, fully wound"},
+        {"Départ à l’heure saisie", "Start at entered time"},
+        {"Jour ou heure illisible", "Unreadable day or time"},
+        {"Heure illisible, format HH:MM", "Unreadable time, HH:MM format"},
+        {"Tests en cours et historique", "Running tests and history"},
+        {"Aucun test pour l’instant.", "No test yet."},
+        {"TOP arrêt, elle s’est arrêtée", "TOP stop, it has stopped"},
             {"Données locales illisibles : copie de secours conservée, importe ta sauvegarde pour restaurer.", "Local data unreadable: a backup copy was kept, import your backup to restore."}, {"Calendrier", "Calendar"}, {"Stats", "Stats"},
             {"Réglages", "Settings"}, {"Bonjour", "Good morning"}, {"Bonsoir", "Good evening"}, {"Bonne nuit", "Good night"},
             {"Profil", "Profile"}, {"Nom d’utilisateur", "Username"},
@@ -127,13 +142,13 @@ final class Strings {
             {"Les photos du jour restent dans ta galerie : l’appli les référence, elle ne les copie pas.",
              "Daily photos stay in your gallery: the app references them, it does not copy them."},
             {"Fiche du jour", "Day sheet"}, {"Montres portées", "Watches worn"},
-            {"Rotation", "Rotation"}, {"Stats affichées", "Stats shown"}, {"Mini fiche", "Mini sheet"}, {"Ouvrir la fiche", "Open sheet"}, {"Copper", "Copper"}, {"＋ Créer une stat", "＋ Create stat"}, {"Créer une stat", "Create a stat"}, {"Nom de ma stat", "My stat name"}, {"Mesure", "Measure"}, {"Calcul", "Calculation"}, {"Ma stat", "My stat"}, {"Mesures", "Measurements"}, {"Tes montres en chiffres", "Your watches in numbers"}, {"Précision et réserve de marche", "Accuracy and power reserve"}, {"Test de réserve de marche", "Power reserve test"}, {"Glisse la poignée à gauche pour organiser l’ordre d’affichage.", "Drag the handle on the left to organise the display order."}, {"Quartz ou mécanique", "Quartz or mechanical"}, {"Coût par porté", "Cost per wear"},
+            {"Rotation", "Rotation"}, {"Stats affichées", "Stats shown"}, {"Mini fiche", "Mini sheet"}, {"Ouvrir la fiche", "Open sheet"}, {"Copper", "Copper"}, {"＋ Créer une stat", "＋ Create stat"}, {"Créer une stat", "Create a stat"}, {"Nom de ma stat", "My stat name"}, {"Mesure", "Measure"}, {"Calcul", "Calculation"}, {"Ma stat", "My stat"}, {"Mesures", "Measurements"}, {"Tes montres en chiffres", "Your watches in numbers"}, {"Précision et réserve de marche", "Accuracy and power reserve"}, {"Test de réserve de marche", "Power reserve test"}, {"Glisse la poignée à gauche pour organiser l’ordre d’affichage.", "Drag the handle on the left to organise the display order."}, {"Par mouvement", "By movement"}, {"Coût par porté", "Cost per wear"},
             {"Calculé depuis ton journal de porté, sans saisie en plus.",
              "Computed from your wear journal, no extra input."},
             {"Pas encore de porté sur la période", "No wear logged in this period yet"},
             {"Renseigne la montre du jour dans le tiroir ou le calendrier, et les stats se construiront toutes seules.",
              "Log today's watch in the drawer or the calendar, and the stats will build themselves."},
-            {"Quartz ou mécanique ?", "Quartz or mechanical?"},
+            {"Par mouvement", "By movement"},
             {"Par taille de boitier", "By case size"},
             {"Le diamètre que tu portes vraiment.", "The diameter you actually wear."},
             {"Moins de 37 mm", "Under 37 mm"}, {"37 à 39,9 mm", "37 to 39.9 mm"},
@@ -407,6 +422,16 @@ final class Strings {
         out = out.replaceAll("^ — ([0-9]+) jour\\(s\\) ensemble$", " — $1 day(s) together");
         out = out.replaceAll("^Égalité entre ([0-9]+) séries\\.$", "Tie between $1 streaks.");
         out = out.replaceAll("^Égalité entre ([0-9]+) duos\\.$", "Tie between $1 duos.");
+        out = out.replaceAll("^Duel : (.+) vs (.+)$", "Duel: $1 vs $2");
+        out = out.replaceAll("^([0-9.]+) j$", "$1 d");
+        out = out.replaceAll("^il y a ([0-9]+) j$", "$1 d ago");
+        out = out.replaceAll("^Score : (.+) ([0-9]+) · (.+) ([0-9]+) · égalités ([0-9]+)$", "Score: $1 $2 · $3 $4 · draws $5");
+        out = out.replaceAll("^Décompte lancé pour (.+)$", "Countdown started for $1");
+        out = out.replaceAll("^Réserve mesurée : (.+)$", "Measured reserve: $1");
+        out = out.replace(" — en cours, ", " — running, ");
+        out = out.replace(" · annoncée ", " · announced ");
+        out = out.replaceAll("^Départ (.+)$", "Start $1");
+        out = out.replace(" · arrêt ", " · stop ");
         return out;
     }
 }

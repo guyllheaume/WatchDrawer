@@ -55,7 +55,7 @@ import java.util.Locale;
 import java.util.Map;
 
 /**
- * Watch Drawer 1.7.0 — tiroir, fiche, calendrier, stats.
+ * Watch Drawer 1.7.3 — tiroir, fiche, calendrier, stats.
  * UI 100 % programmatique, aucune dépendance, données 100 % locales.
  * Photos et documents référencés (URI persistante), jamais copiés.
  */
@@ -655,6 +655,14 @@ public class MainActivity extends Activity {
             };
 
 
+    // Décodage vignettes hors thread UI : placeholder cadran, photo posée à l'arrivée.
+    private final java.util.concurrent.ExecutorService thumbExecutor =
+            java.util.concurrent.Executors.newFixedThreadPool(3);
+    private final java.util.Set<String> thumbPending =
+            java.util.Collections.synchronizedSet(new java.util.HashSet<>());
+    private final Map<String, java.util.List<java.lang.ref.WeakReference<ImageView>>>
+            thumbWaiters = new HashMap<>();
+
     private void maybeAutoBackup() {
         try {
             int mode = uiPrefs.getInt("autoBackupMode", 2); // 0 daily, 1 weekly, 2 never
@@ -683,7 +691,6 @@ public class MainActivity extends Activity {
         super.onCreate(savedInstanceState);
         store = new Store(this);
         loadAppearance();
-        maybeAutoBackup();
 
         rootView = new FrameLayout(this);
         rootView.setBackgroundColor(BG);
@@ -730,11 +737,58 @@ public class MainActivity extends Activity {
 
         setContentView(rootView);
         applyStatusBarAppearance();
+        if (savedInstanceState == null) showSplash();
         handleWidgetIntent(getIntent());
+        rootView.postDelayed(() -> new Thread(this::maybeAutoBackup).start(), 1200);
         syncWidgetToday();
         if (store.recoveredCorrupt) {
             toast("Données locales illisibles : copie de secours conservée, "
                     + "importe ta sauvegarde pour restaurer.");
+        }
+    }
+
+    /** Splash court : icône, nom, tagline, fond et accent du thème choisi. */
+    private void showSplash() {
+        try {
+            FrameLayout splash = new FrameLayout(this);
+            splash.setBackgroundColor(BG);
+            splash.setClickable(true);
+            LinearLayout col = column();
+            col.setGravity(Gravity.CENTER);
+            ImageView icon = new ImageView(this);
+            icon.setImageResource(R.drawable.ic_launcher_foreground);
+            LinearLayout.LayoutParams iconLp = new LinearLayout.LayoutParams(dp(132), dp(132));
+            iconLp.gravity = Gravity.CENTER_HORIZONTAL;
+            col.addView(icon, iconLp);
+            TextView name = text("Watch Drawer", 34, TEXT, true);
+            name.setTypeface(displayTypeface(true));
+            name.setGravity(Gravity.CENTER);
+            col.addView(name);
+            View line = new View(this);
+            line.setBackgroundColor(GOLD);
+            LinearLayout.LayoutParams lineLp = new LinearLayout.LayoutParams(dp(120), dp(3));
+            lineLp.gravity = Gravity.CENTER_HORIZONTAL;
+            lineLp.setMargins(0, dp(10), 0, dp(12));
+            col.addView(line, lineLp);
+            TextView tagline = text("Your collection, enhanced", 19, TEXT2, false);
+            tagline.setTypeface(fontMode == 1 ? garamond(false, true)
+                    : Typeface.create("serif", Typeface.ITALIC));
+            tagline.setGravity(Gravity.CENTER);
+            col.addView(tagline);
+            splash.addView(col, new FrameLayout.LayoutParams(
+                    ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT));
+            rootView.addView(splash, new FrameLayout.LayoutParams(
+                    ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT));
+            icon.setScaleX(0.82f); icon.setScaleY(0.82f); icon.setAlpha(0f);
+            col.setTranslationY(dp(14));
+            icon.animate().scaleX(1f).scaleY(1f).alpha(1f).setDuration(420)
+                    .setInterpolator(new android.view.animation.DecelerateInterpolator(1.8f)).start();
+            col.animate().translationY(0).setDuration(420)
+                    .setInterpolator(new android.view.animation.DecelerateInterpolator(1.8f)).start();
+            splash.postDelayed(() -> splash.animate().alpha(0f).setDuration(260)
+                    .withEndAction(() -> rootView.removeView(splash)).start(), 680);
+        } catch (Exception ignored) {
+            // Le splash ne doit jamais empêcher l'ouverture.
         }
     }
 
@@ -885,9 +939,9 @@ public class MainActivity extends Activity {
             v.setTranslationX(dir == 2 ? 0 : dir * dp(46));
             v.animate().alpha(1f).translationX(0).setDuration(240).start();
         } else if (tabChange) {
-            v.setAlpha(0f);
-            v.setTranslationY(dp(10));
-            v.animate().alpha(1f).translationY(0).setDuration(200).start();
+            v.setAlpha(0.35f);
+            v.setTranslationY(dp(6));
+            v.animate().alpha(1f).translationY(0).setDuration(120).start();
         }
     }
 
@@ -1084,16 +1138,22 @@ public class MainActivity extends Activity {
 
     /** Photo référencée si elle existe et se lit, sinon cadran dessiné. */
     View watchVisual(Watch w, int heightDp) {
-        Bitmap bmp = loadThumb(w.photoUri);
-        if (bmp != null) {
+        String thumbUri = w.photoUri;
+        if (!thumbUri.isEmpty()) {
+            FrameLayout box = new FrameLayout(this);
+            WatchArtView art = new WatchArtView(this, w.title());
+            box.addView(art, new FrameLayout.LayoutParams(
+                    ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT));
             ImageView iv = new ImageView(this);
-            iv.setImageBitmap(bmp);
+            loadThumbAsync(iv, thumbUri);
             iv.setScaleType(ImageView.ScaleType.CENTER_CROP);
             iv.setBackground(rounded(SURFACE2, 0, 16));
             iv.setClipToOutline(true);
-            iv.setLayoutParams(new LinearLayout.LayoutParams(
+            box.addView(iv, new FrameLayout.LayoutParams(
+                    ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT));
+            box.setLayoutParams(new LinearLayout.LayoutParams(
                     ViewGroup.LayoutParams.MATCH_PARENT, dp(heightDp)));
-            return iv;
+            return box;
         }
         WatchArtView art = new WatchArtView(this, w.title());
         art.setLayoutParams(new LinearLayout.LayoutParams(
@@ -1104,7 +1164,10 @@ public class MainActivity extends Activity {
     Bitmap loadThumb(String uriString) {
         if (uriString == null || uriString.isEmpty()) return null;
         Bitmap cached = thumbCache.get(uriString);
-        if (cached != null) return cached;
+        return cached != null ? cached : decodeThumb(uriString);
+    }
+
+    private Bitmap decodeThumb(String uriString) {
         try {
             Uri uri = Uri.parse(uriString);
             BitmapFactory.Options bounds = new BitmapFactory.Options();
@@ -1125,6 +1188,35 @@ public class MainActivity extends Activity {
         } catch (Exception e) {
             return null; // fichier déplacé/supprimé : placeholder, pas de crash
         }
+    }
+
+    /** Pose la vignette dès qu'elle est décodée, sans bloquer l'écran. */
+    void loadThumbAsync(ImageView iv, String uriString) {
+        if (uriString == null || uriString.isEmpty()) return;
+        Bitmap cached = thumbCache.get(uriString);
+        if (cached != null) { iv.setImageBitmap(cached); return; }
+        iv.setTag(uriString);
+        synchronized (thumbWaiters) {
+            thumbWaiters.computeIfAbsent(uriString, k -> new ArrayList<>())
+                    .add(new java.lang.ref.WeakReference<>(iv));
+        }
+        if (!thumbPending.add(uriString)) return;
+        thumbExecutor.execute(() -> {
+            Bitmap bmp = decodeThumb(uriString);
+            thumbPending.remove(uriString);
+            if (bmp == null) return;
+            runOnUiThread(() -> {
+                java.util.List<java.lang.ref.WeakReference<ImageView>> waiters;
+                synchronized (thumbWaiters) { waiters = thumbWaiters.remove(uriString); }
+                if (waiters == null) return;
+                for (java.lang.ref.WeakReference<ImageView> ref : waiters) {
+                    ImageView target = ref.get();
+                    if (target != null && uriString.equals(target.getTag())) {
+                        target.setImageBitmap(bmp);
+                    }
+                }
+            });
+        });
     }
 
     String lastWornLabel(Watch w) {
@@ -1995,10 +2087,10 @@ public class MainActivity extends Activity {
             row.setGravity(Gravity.CENTER_VERTICAL);
             row.setPadding(dp(10), dp(8), dp(10), dp(8));
             FrameLayout visualBox = new FrameLayout(this);
-            Bitmap bmp = loadThumb(w.photoUri);
-            if (bmp != null) {
+            String thumbUri = w.photoUri;
+            if (!thumbUri.isEmpty()) {
                 ImageView iv = new ImageView(this);
-                iv.setImageBitmap(bmp);
+                loadThumbAsync(iv, thumbUri);
                 iv.setScaleType(ImageView.ScaleType.CENTER_CROP);
                 iv.setClipToOutline(true);
                 iv.setBackground(rounded(SURFACE2, 0, 12));
@@ -2295,10 +2387,10 @@ public class MainActivity extends Activity {
                 for (int j = i; j < Math.min(i + 3, gallery.size()); j++) {
                     LocalDate d = gallery.get(j).getKey();
                     LinearLayout cell = column();
-                    Bitmap bmp = loadThumb(gallery.get(j).getValue());
-                    if (bmp != null) {
+                    String thumbUri = gallery.get(j).getValue();
+                    if (!thumbUri.isEmpty()) {
                         ImageView iv = new ImageView(this);
-                        iv.setImageBitmap(bmp);
+                        loadThumbAsync(iv, thumbUri);
                         iv.setScaleType(ImageView.ScaleType.CENTER_CROP);
                         iv.setClipToOutline(true);
                         iv.setBackground(rounded(SURFACE2, 0, 12));
@@ -2896,9 +2988,14 @@ public class MainActivity extends Activity {
 
     private WearEntry matchingEntry(WearDay wd) {
         if (wd == null) return null;
-        if (calendarTagFilters.isEmpty()) return wd.first();
-        for (WearEntry e : wd.entries) if (entryMatchesTags(e)) return e;
-        return null;
+        WearEntry best = null;
+        double bestShare = -1;
+        for (WearEntry e : wd.entries) {
+            if (!entryMatchesTags(e)) continue;
+            double share = wd.shareOf(e);
+            if (share > bestShare) { bestShare = share; best = e; }
+        }
+        return best;
     }
 
     private View buildCalendar() {
@@ -3001,10 +3098,10 @@ public class MainActivity extends Activity {
                         if (!entryMatchesTags(e)) continue;
                         Watch w = store.byId(e.watchId);
                         if (w == null) continue;
-                        Bitmap bmp = loadThumb(e.photoUri.isEmpty() ? w.photoUri : e.photoUri);
-                        if (bmp != null) {
+                        String thumbUri = e.photoUri.isEmpty() ? w.photoUri : e.photoUri;
+                        if (!thumbUri.isEmpty()) {
                             ImageView iv = new ImageView(this);
-                            iv.setImageBitmap(bmp);
+                            loadThumbAsync(iv, thumbUri);
                             iv.setScaleType(ImageView.ScaleType.CENTER_CROP);
                             iv.setClipToOutline(true);
                             iv.setBackground(rounded(SURFACE2, 0, 10));
@@ -3082,11 +3179,10 @@ public class MainActivity extends Activity {
                     WearEntry match = matchingEntry(wd);
                     Watch w = match != null ? store.byId(match.watchId) : null;
                     if (w != null) {
-                        Bitmap bmp = loadThumb(match.photoUri.isEmpty()
-                                ? w.photoUri : match.photoUri);
-                        if (bmp != null) {
+                        String thumbUri = match.photoUri.isEmpty() ? w.photoUri : match.photoUri;
+                        if (!thumbUri.isEmpty()) {
                             ImageView iv = new ImageView(this);
-                            iv.setImageBitmap(bmp);
+                            loadThumbAsync(iv, thumbUri);
                             iv.setScaleType(ImageView.ScaleType.CENTER_CROP);
                             iv.setClipToOutline(true);
                             iv.setBackground(rounded(SURFACE2, 0, 8));
@@ -3304,10 +3400,10 @@ public class MainActivity extends Activity {
             Watch w = store.byId(e.watchId);
             if (w == null) continue;
             LinearLayout card = card(SURFACE, BORDER);
-            Bitmap bmp = loadThumb(e.photoUri);
-            if (bmp != null) {
+            String thumbUri = e.photoUri;
+            if (!thumbUri.isEmpty()) {
                 ImageView iv = new ImageView(this);
-                iv.setImageBitmap(bmp);
+                loadThumbAsync(iv, thumbUri);
                 iv.setScaleType(ImageView.ScaleType.CENTER_CROP);
                 iv.setClipToOutline(true);
                 iv.setBackground(rounded(SURFACE2, 0, 16));
@@ -3511,7 +3607,7 @@ public class MainActivity extends Activity {
 
     private void chooseStatsShown() {
         Map<String, String> labels = new java.util.LinkedHashMap<>();
-        labels.put("movement", "Quartz ou mécanique");
+        labels.put("movement", "Par mouvement");
         labels.put("size", "Par taille de boitier");
         labels.put("rotation", "Rotation");
         labels.put("cost", "Coût par porté");
@@ -3532,10 +3628,16 @@ public class MainActivity extends Activity {
         }
         for (String k : labels.keySet()) if (!order.contains(k)) order.add(k);
         LinearLayout box = column();
+        // Liste défilante plafonnée par Dlg : toutes les stats restent
+        // accessibles au doigt, boutons de la fenêtre toujours visibles.
+        ScrollView scrollBox = new ScrollView(this);
+        scrollBox.setFillViewport(false);
+        scrollBox.addView(box);
         Runnable[] rebuild = new Runnable[1];
         rebuild[0] = () -> {
             // Petit rechargement propre après le geste : jamais de reconstruction
-            // pendant le glisser, jamais de plantage.
+            // pendant le glisser, jamais de plantage. Position de défilement gardée.
+            int keepScrollY = scrollBox.getScrollY();
             box.removeAllViews();
             box.addView(text("Glisse la poignée à gauche pour organiser l’ordre d’affichage.",
                     12.5f, TEXT2, false));
@@ -3613,9 +3715,10 @@ public class MainActivity extends Activity {
                 box.addView(row, matchWrap());
                 spacer(box, 6);
             }
+            scrollBox.post(() -> scrollBox.scrollTo(0, keepScrollY));
         };
         rebuild[0].run();
-        new Dlg().setTitle("Stats affichées").setView(box)
+        new Dlg().setTitle("Stats affichées").setView(scrollBox)
                 .setPositiveButton("Appliquer", (d, w) -> show("stats")).show();
     }
 
@@ -4001,7 +4104,7 @@ public class MainActivity extends Activity {
             }
 
             LinearLayout moveCard = card(SURFACE, BORDER);
-            moveCard.addView(text("Quartz ou mécanique ?", 17, TEXT, true));
+            moveCard.addView(text("Par mouvement", 17, TEXT, true));
             moveCard.addView(text("Part des journées sur la période (" + fmtDays(total) + " jour(s) pondérés selon la proportion de chaque montre).",
                     12.5f, TEXT2, false));
             spacer(moveCard, 10);
@@ -5448,7 +5551,7 @@ public class MainActivity extends Activity {
 
         LinearLayout about = card(SURFACE, BORDER);
         about.addView(text("À propos", 16, TEXT, true));
-        about.addView(text("Watch Drawer 1.7.0\n"
+        about.addView(text("Watch Drawer 1.7.3\n"
                 + "Ton tiroir à montres, ton journal de porté, tes papiers.\n"
                 + "Précision longue durée par points de synchronisation, sans micro.\n"
                 + "Police EB Garamond, SIL Open Font License 1.1, licence incluse dans l’appli.",
