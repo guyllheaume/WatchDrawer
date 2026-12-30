@@ -1,16 +1,19 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- Texte rendu en bitmap par TodayWidget dans la police choisie :
-     le lanceur ignore fontFamily @font dans RemoteViews. -->
-<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
+<FrameLayout xmlns:android="http://schemas.android.com/apk/res/android"
     android:id="@+id/widget_root" android:layout_width="match_parent"
-    android:layout_height="match_parent" android:orientation="horizontal"
-    android:gravity="center_vertical" android:background="@drawable/widget_pill"
-    android:paddingLeft="12dp" android:paddingRight="12dp"
-    android:paddingTop="8dp" android:paddingBottom="8dp">
-    <ImageView android:id="@+id/widget_image" android:layout_width="30dp"
-        android:layout_height="30dp" android:scaleType="centerCrop"
-        android:src="@mipmap/ic_launcher"/>
-    <ImageView android:id="@+id/widget_text" android:layout_width="0dp"
-        android:layout_weight="1" android:layout_height="46dp"
-        android:layout_marginLeft="8dp" android:scaleType="fitStart"/>
-</LinearLayout>
+    android:layout_height="match_parent">
+    <ImageView android:id="@+id/widget_bg" android:layout_width="match_parent"
+        android:layout_height="match_parent" android:scaleType="fitXY"
+        android:src="@drawable/widget_pill"/>
+    <LinearLayout android:layout_width="match_parent" android:layout_height="match_parent"
+        android:orientation="horizontal" android:gravity="center_vertical"
+        android:paddingLeft="12dp" android:paddingRight="12dp"
+        android:paddingTop="8dp" android:paddingBottom="8dp">
+        <ImageView android:id="@+id/widget_image" android:layout_width="30dp"
+            android:layout_height="30dp" android:scaleType="centerCrop"
+            android:src="@mipmap/ic_launcher"/>
+        <ImageView android:id="@+id/widget_text" android:layout_width="0dp"
+            android:layout_weight="1" android:layout_height="46dp"
+            android:layout_marginLeft="8dp" android:scaleType="fitStart"/>
+    </LinearLayout>
+</FrameLayout>

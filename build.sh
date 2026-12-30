@@ -9,8 +9,8 @@ SDK="$HOME/workspace/tools/android-sdk"
 BT="$SDK/build-tools/35.0.0"
 ANDROID_JAR="$SDK/platforms/android-35/android.jar"
 OUT=build
-VERSION_CODE=173
-VERSION_NAME=1.7.3
+VERSION_CODE=182
+VERSION_NAME=1.8.2
 APK="WatchDrawer-${VERSION_NAME}.apk"
 rm -rf "$OUT"
 mkdir -p "$OUT/gen" "$OUT/classes" "$OUT/dex"
@@ -43,8 +43,8 @@ if [ "${WD_DEBUG:-0}" = "1" ]; then
 else
   # Signature release directe : mot de passe lu depuis son fichier dans
   # une variable d'environnement éphémère, jamais affiché ni en argument.
-  KS="${WD_KEYSTORE:-}"
-  KS_PASS_FILE="${WD_KEYSTORE_PASS_FILE:-}"
+  KS="${WD_KEYSTORE:?Set WD_KEYSTORE to your release keystore path}"
+  KS_PASS_FILE="${WD_KEYSTORE_PASS_FILE:?Set WD_KEYSTORE_PASS_FILE to your keystore password file}"
   if [ ! -f "$KS" ] || [ ! -f "$KS_PASS_FILE" ]; then
     echo "Clé release introuvable : build arrêté (pas de repli debug silencieux)." >&2
     exit 1

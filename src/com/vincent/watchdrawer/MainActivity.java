@@ -55,7 +55,7 @@ import java.util.Locale;
 import java.util.Map;
 
 /**
- * Watch Drawer 1.7.3 — tiroir, fiche, calendrier, stats.
+ * Watch Drawer 1.8.2 — tiroir, fiche, calendrier, stats.
  * UI 100 % programmatique, aucune dépendance, données 100 % locales.
  * Photos et documents référencés (URI persistante), jamais copiés.
  */
@@ -96,13 +96,14 @@ public class MainActivity extends Activity {
     private int themeMode = 0;      // 0 sombre, 1 clair old money, 2 système
     private int materialIndex = 0;  // matière unique : fond sombre, encre claire
     private int paperIndex = 1;     // papier unique : fond clair, secondaire sombre (0 blanc, 1 coquille)
-    private int fontMode = 0;       // 0 système, 1 EB Garamond embarquée (OFL)
+    private int fontMode = 0;       // 0 Inter, 1 EB Garamond, 2 Système (police perso installée)
     private String userName = "";   // nom affiché dans la salutation
     private boolean reminderMorningOn = true, reminderEveningOn = true;
     private String reminderMorningTime = "08:00", reminderEveningTime = "20:00";
     private final java.util.Set<String> calendarTagFilters = new java.util.HashSet<>();
     private boolean calendarTagAnd = true;
     private Typeface garamond, garamondBold, garamondItalic;
+    private Typeface inter, interMedium, interSemibold, interBold, interItalic;
     private String focusField = ""; // champ à caler à l’ouverture de l’édition
     private int density = 2;        // 2, 3, 4 par ligne, 1 = liste, 5 = boîte
     private final List<Integer> displayOrder = new ArrayList<>();
@@ -141,15 +142,57 @@ public class MainActivity extends Activity {
         }
     }
 
-    private Typeface appTypeface(boolean bold) {
-        return fontMode == 1 ? garamond(bold, false)
-                : Typeface.create(Typeface.DEFAULT, bold ? Typeface.BOLD : Typeface.NORMAL);
+    /** Inter embarquée (OFL), subset latin. Repli sans système. */
+    private Typeface inter(int weight, boolean italic) {
+        try {
+            if (italic) {
+                if (interItalic == null)
+                    interItalic = getResources().getFont(R.font.inter_italic);
+                return interItalic;
+            }
+            switch (weight) {
+                case 500:
+                    if (interMedium == null)
+                        interMedium = getResources().getFont(R.font.inter_medium);
+                    return interMedium;
+                case 600:
+                    if (interSemibold == null)
+                        interSemibold = getResources().getFont(R.font.inter_semibold);
+                    return interSemibold;
+                case 700:
+                    if (interBold == null)
+                        interBold = getResources().getFont(R.font.inter_bold);
+                    return interBold;
+                default:
+                    if (inter == null)
+                        inter = getResources().getFont(R.font.inter);
+                    return inter;
+            }
+        } catch (Exception e) {
+            return Typeface.create(Typeface.DEFAULT,
+                    italic ? Typeface.ITALIC : weight >= 600 ? Typeface.BOLD : Typeface.NORMAL);
+        }
     }
 
-    /** Titres éditoriaux : Garamond si choisie, sinon serif système. */
+    private Typeface appTypeface(boolean bold) {
+        if (fontMode == 1) return garamond(bold, false);
+        if (fontMode == 2) return Typeface.create(Typeface.DEFAULT,
+                bold ? Typeface.BOLD : Typeface.NORMAL);
+        return inter(bold ? 600 : 400, false);
+    }
+
+    /** Titres : Garamond éditoriale ou Inter Medium/Bold selon le choix. */
     private Typeface displayTypeface(boolean bold) {
-        return fontMode == 1 ? garamond(bold, false)
-                : Typeface.create("serif", bold ? Typeface.BOLD : Typeface.NORMAL);
+        if (fontMode == 1) return garamond(bold, false);
+        if (fontMode == 2) return Typeface.create(Typeface.DEFAULT,
+                bold ? Typeface.BOLD : Typeface.NORMAL);
+        return inter(bold ? 700 : 500, false);
+    }
+
+    private Typeface italicTypeface() {
+        if (fontMode == 1) return garamond(false, true);
+        if (fontMode == 2) return Typeface.create(Typeface.DEFAULT, Typeface.ITALIC);
+        return inter(400, true);
     }
 
     private String greeting() {
@@ -173,7 +216,7 @@ public class MainActivity extends Activity {
         double g = ((bg >> 8) & 0xFF) / 255.0;
         double b = (bg & 0xFF) / 255.0;
         double lum = 0.2126 * r + 0.7152 * g + 0.0722 * b;
-        return lum > 0.55 ? 0xFF26231F : 0xFFF3E9D2;
+        return lum > 0.55 ? TEXT : 0xFFFFFFFF;
     }
 
     private String tagsLabel(List<String> tags) {
@@ -493,7 +536,7 @@ public class MainActivity extends Activity {
                 clamp(uiPrefs.getInt("ink", 0), INK_OPTIONS.length)), INK_OPTIONS.length);
         paperIndex = clamp(uiPrefs.getInt("paper",
                 clamp(uiPrefs.getInt("lightBg", 1), 2)), 2);
-        fontMode = clamp(uiPrefs.getInt("font", 0), 2);
+        fontMode = clamp(uiPrefs.getInt("font", 0), 3);
         userName = uiPrefs.getString("userName", "");
         reminderMorningOn = uiPrefs.getBoolean("reminderMorningOn", true);
         reminderEveningOn = uiPrefs.getBoolean("reminderEveningOn", true);
@@ -540,8 +583,12 @@ public class MainActivity extends Activity {
             // et l’accent dans la matière choisie.
             Object[] lb = LIGHT_BG_OPTIONS[paperIndex];
             int ink = (int) INK_OPTIONS[materialIndex][1];
-            BG = (int) lb[1]; SURFACE = (int) lb[2]; SURFACE2 = (int) lb[3];
+            BG = (int) lb[1]; SURFACE = (int) lb[2];
             HERO = blend(ink, BG, 0.90f); NAV = SURFACE;
+            // Secondaire dérivé papier+matière : blanc naturel = teinte
+            // matière (comme l'encadré montre du jour), jamais coquille ;
+            // coquille choisie = sa teinte chaude conservée.
+            SURFACE2 = paperIndex == 0 ? HERO : (int) lb[3];
             BORDER = blend(ink, BG, 0.45f);
             TEXT = ink;
             TEXT2 = blend(ink, BG, 0.32f);
@@ -747,22 +794,83 @@ public class MainActivity extends Activity {
         }
     }
 
-    /** Splash court : icône, nom, tagline, fond et accent du thème choisi. */
-    private void showSplash() {
+    /** Landing animée : montre qui sort du tiroir, titre et tagline qui
+     *  s'écrivent, ~1,3 s, tap pour passer. Rejouée depuis À propos. */
+    private void showSplash() { showLanding(null); }
+
+    private void showLanding(Runnable onDone) {
         try {
             FrameLayout splash = new FrameLayout(this);
             splash.setBackgroundColor(BG);
             splash.setClickable(true);
+            float[] prog = {0f};
+            boolean[] done = {false};
+            View logo = new View(this) {
+                @Override protected void onDraw(Canvas c) {
+                    super.onDraw(c);
+                    float t = Math.min(1f, prog[0] / 0.55f);
+                    float e = 1f - (1f - t) * (1f - t) * (1f - t);
+                    float cx = getWidth() / 2f, base = getHeight() * 0.78f;
+                    Paint paint = new Paint(Paint.ANTI_ALIAS_FLAG);
+                    // Montre qui sort du tiroir : vrai boîtier, couronne,
+                    // cadran contrasté, index et aiguilles épaisses.
+                    float r = dp(36), wy = base - dp(18) - e * dp(54);
+                    // Couronne à 3 h, derrière le boîtier.
+                    paint.setStyle(Paint.Style.FILL); paint.setColor(0xFFD98A5F);
+                    android.graphics.RectF crown = new android.graphics.RectF(
+                            cx + r - dp(2), wy - dp(7), cx + r + dp(9), wy + dp(7));
+                    c.drawRoundRect(crown, dp(3), dp(3), paint);
+                    // Boîtier : anneau épais métal/cuivre, lisible clair et sombre.
+                    paint.setColor(0xFFB87347);
+                    c.drawCircle(cx, wy, r, paint);
+                    paint.setStyle(Paint.Style.STROKE); paint.setStrokeWidth(dp(3));
+                    paint.setColor(GOLD); c.drawCircle(cx, wy, r - dp(2), paint);
+                    // Cadran sombre contrasté dans le boîtier.
+                    paint.setStyle(Paint.Style.FILL); paint.setColor(0xFF1D140E);
+                    c.drawCircle(cx, wy, r - dp(8), paint);
+                    // Index des heures, crème, plus grands à 12/3/6/9.
+                    paint.setColor(0xFFF3E9D2); paint.setStrokeCap(Paint.Cap.ROUND);
+                    for (int i = 0; i < 12; i++) {
+                        double a = Math.PI * 2 * i / 12;
+                        float r1 = r - dp(i % 3 == 0 ? 17 : 15), r2 = r - dp(11);
+                        paint.setStyle(Paint.Style.STROKE);
+                        paint.setStrokeWidth(dp(i % 3 == 0 ? 4 : 3));
+                        c.drawLine(cx + (float) Math.sin(a) * r1,
+                                wy - (float) Math.cos(a) * r1,
+                                cx + (float) Math.sin(a) * r2,
+                                wy - (float) Math.cos(a) * r2, paint);
+                    }
+                    // Aiguilles épaisses crème, trotteuse cuivre.
+                    paint.setColor(0xFFF3E9D2); paint.setStrokeWidth(dp(6));
+                    c.drawLine(cx, wy, cx - r * 0.38f, wy - r * 0.42f, paint);
+                    paint.setStrokeWidth(dp(5));
+                    c.drawLine(cx, wy, cx + r * 0.52f, wy - r * 0.30f, paint);
+                    paint.setColor(0xFFD98A5F); paint.setStrokeWidth(dp(2));
+                    c.drawLine(cx, wy, cx + r * 0.16f, wy + r * 0.55f, paint);
+                    paint.setStyle(Paint.Style.FILL);
+                    c.drawCircle(cx, wy, dp(5), paint);
+                    // Façade du tiroir entrouvert.
+                    paint.setColor(SURFACE2);
+                    android.graphics.RectF drawer = new android.graphics.RectF(
+                            cx - dp(62), base - dp(26), cx + dp(62), base + dp(34));
+                    c.drawRoundRect(drawer, dp(10), dp(10), paint);
+                    paint.setStyle(Paint.Style.STROKE); paint.setStrokeWidth(dp(2));
+                    paint.setColor(BORDER); c.drawRoundRect(drawer, dp(10), dp(10), paint);
+                    paint.setStyle(Paint.Style.FILL); paint.setColor(0xFFD98A5F);
+                    android.graphics.RectF handle = new android.graphics.RectF(
+                            cx - dp(18), base - dp(2), cx + dp(18), base + dp(6));
+                    c.drawRoundRect(handle, dp(4), dp(4), paint);
+                }
+            };
             LinearLayout col = column();
             col.setGravity(Gravity.CENTER);
-            ImageView icon = new ImageView(this);
-            icon.setImageResource(R.drawable.ic_launcher_foreground);
-            LinearLayout.LayoutParams iconLp = new LinearLayout.LayoutParams(dp(132), dp(132));
-            iconLp.gravity = Gravity.CENTER_HORIZONTAL;
-            col.addView(icon, iconLp);
-            TextView name = text("Watch Drawer", 34, TEXT, true);
+            LinearLayout.LayoutParams logoLp = new LinearLayout.LayoutParams(dp(200), dp(170));
+            logoLp.gravity = Gravity.CENTER_HORIZONTAL;
+            col.addView(logo, logoLp);
+            TextView name = text("", 34, TEXT, true);
             name.setTypeface(displayTypeface(true));
             name.setGravity(Gravity.CENTER);
+            name.setMinHeight(dp(48));
             col.addView(name);
             View line = new View(this);
             line.setBackgroundColor(GOLD);
@@ -770,26 +878,72 @@ public class MainActivity extends Activity {
             lineLp.gravity = Gravity.CENTER_HORIZONTAL;
             lineLp.setMargins(0, dp(10), 0, dp(12));
             col.addView(line, lineLp);
-            TextView tagline = text("Your collection, enhanced", 19, TEXT2, false);
-            tagline.setTypeface(fontMode == 1 ? garamond(false, true)
-                    : Typeface.create("serif", Typeface.ITALIC));
+            TextView tagline = text("", 19, TEXT2, false);
+            tagline.setTypeface(italicTypeface());
             tagline.setGravity(Gravity.CENTER);
+            tagline.setMinHeight(dp(30));
             col.addView(tagline);
             splash.addView(col, new FrameLayout.LayoutParams(
                     ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT));
             rootView.addView(splash, new FrameLayout.LayoutParams(
                     ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT));
-            icon.setScaleX(0.82f); icon.setScaleY(0.82f); icon.setAlpha(0f);
-            col.setTranslationY(dp(14));
-            icon.animate().scaleX(1f).scaleY(1f).alpha(1f).setDuration(420)
-                    .setInterpolator(new android.view.animation.DecelerateInterpolator(1.8f)).start();
-            col.animate().translationY(0).setDuration(420)
-                    .setInterpolator(new android.view.animation.DecelerateInterpolator(1.8f)).start();
-            splash.postDelayed(() -> splash.animate().alpha(0f).setDuration(260)
-                    .withEndAction(() -> rootView.removeView(splash)).start(), 680);
+            String title = "Watch Drawer", tag = "Your collection, enhanced";
+            Runnable finish = () -> {
+                if (done[0]) return;
+                done[0] = true;
+                splash.animate().alpha(0f).setDuration(240)
+                        .withEndAction(() -> {
+                            rootView.removeView(splash);
+                            if (onDone != null) onDone.run();
+                        }).start();
+            };
+            splash.setOnClickListener(v -> finish.run());
+            android.animation.ValueAnimator anim =
+                    android.animation.ValueAnimator.ofFloat(0f, 1f);
+            anim.setDuration(1300);
+            anim.addUpdateListener(a -> {
+                prog[0] = (float) a.getAnimatedValue();
+                logo.invalidate();
+                float tp = Math.max(0f, Math.min(1f, (prog[0] - 0.25f) / 0.4f));
+                name.setText(title.substring(0, Math.round(title.length() * tp)));
+                float gp = Math.max(0f, Math.min(1f, (prog[0] - 0.55f) / 0.4f));
+                tagline.setText(tag.substring(0, Math.round(tag.length() * gp)));
+                line.setScaleX(Math.max(0.01f, gp));
+            });
+            anim.addListener(new android.animation.AnimatorListenerAdapter() {
+                @Override public void onAnimationEnd(android.animation.Animator a) {
+                    splash.postDelayed(finish, 120);
+                }
+            });
+            anim.start();
         } catch (Exception ignored) {
-            // Le splash ne doit jamais empêcher l'ouverture.
+            if (onDone != null) onDone.run();
         }
+    }
+
+    /** À propos : rejoue la landing, puis version, créateur, langage, manifesto. */
+    private void showAbout() {
+        showLanding(() -> {
+            LinearLayout body = column();
+            body.addView(text("Watch Drawer 1.8.2", 17, TEXT, true));
+            spacer(body, 6);
+            body.addView(text("Créateur : Vincent, passionné d’horlogerie, non-développeur. "
+                    + "Application codée par une IA exécutant sa vision, testée version "
+                    + "après version sur sa propre collection.", 13, TEXT2, false));
+            spacer(body, 6);
+            body.addView(text("Langage : Java natif Android, aucune dépendance. "
+                    + "Polices EB Garamond et Inter, SIL Open Font License 1.1, "
+                    + "licences incluses dans l’appli.", 13, TEXT2, false));
+            spacer(body, 8);
+            body.addView(text("Manifesto", 15, TEXT, true));
+            body.addView(text("100 % local, 100 % privé. Ta collection est privée. Elle vit sur ton téléphone, "
+                    + "pas dans un cloud. Zéro permission, aucun compte, aucun tracking, "
+                    + "aucune publicité. Tes montres, ton journal de porté, tes papiers, "
+                    + "dans un tiroir qui n’appartient qu’à toi. Libre et open source (GPL-3.0).",
+                    13, TEXT2, false));
+            new Dlg().setTitle("À propos").setView(body)
+                    .setPositiveButton("Fermer", null).show();
+        });
     }
 
     @Override protected void onNewIntent(Intent intent) {
@@ -820,11 +974,17 @@ public class MainActivity extends Activity {
             if (!label.equals(wp.getString("todayName", ""))
                     || !today.toString().equals(wp.getString("todayDate", ""))
                     || wp.getInt("fontMode", -1) != fontMode
-                    || wp.getInt("langMode", -1) != langMode) {
+                    || wp.getInt("langMode", -1) != langMode
+                    || wp.getInt("wBg", 0) != SURFACE
+                    || wp.getInt("wTitle", 0) != TEXT
+                    || wp.getInt("wSub", 0) != TEXT2
+                    || wp.getInt("wStroke", 0) != GOLD) {
                 wp.edit().putString("todayName", label)
                         .putString("todayDate", today.toString())
                         .putInt("fontMode", fontMode)
-                        .putInt("langMode", langMode).apply();
+                        .putInt("langMode", langMode)
+                        .putInt("wBg", SURFACE).putInt("wTitle", TEXT)
+                        .putInt("wSub", TEXT2).putInt("wStroke", GOLD).apply();
                 TodayWidget.updateAll(this);
             }
         } catch (Exception ignored) { }
@@ -1004,10 +1164,10 @@ public class MainActivity extends Activity {
 
     int dp(int v) { return Math.round(v * getResources().getDisplayMetrics().density * zoom()); }
 
-    /** ✔/✖ absents du subset Garamond : seul le symbole passe en police
-     *  système grasse, le reste du texte garde la police choisie. */
+    /** ✔/✖ absents des subsets Garamond et Inter (vérifié dans les TTF) :
+     *  seul le symbole passe en police système grasse. */
     private CharSequence glyphSafe(String s) {
-        if (fontMode != 1 || s == null
+        if (s == null
                 || !(s.contains("✔") || s.contains("✖")
                      || s.contains("✓") || s.contains("✕"))) return s;
         android.text.SpannableString out = new android.text.SpannableString(s);
@@ -1033,7 +1193,7 @@ public class MainActivity extends Activity {
         tv.setTextSize(size * zoom());
         tv.setTextColor(color);
         tv.setTypeface(appTypeface(bold));
-        tv.setTextScaleX(1.05f); // graisse +5 %, système comme Garamond
+        if (fontMode != 0) tv.setTextScaleX(1.05f); // +5 % historique Garamond/Système, Inter nette
         if (fontMode == 1) tv.setTextSize(size * zoom() * 1.08f); // Garamond paraît petite
         return tv;
     }
@@ -1542,7 +1702,7 @@ public class MainActivity extends Activity {
             page.addView(rename, matchWrap());
             spacer(page, 8);
             Button delete = button("Supprimer la boîte", false);
-            delete.setTextColor(0xFFE88A7A);
+            delete.setTextColor(effectiveLight() ? 0xFFB3261E : 0xFFE88A7A);
             delete.setOnClickListener(v -> new Dlg()
                     .setTitle("Supprimer " + box.name + " ?")
                     .setMessage("Ses montres passeront en Sans boîte. L’historique de porté et de boîtes est conservé.")
@@ -1741,8 +1901,7 @@ public class MainActivity extends Activity {
         // Date en bas à droite
         paint.setColor(TEXT2);
         paint.setTextSize(30);
-        paint.setTypeface(fontMode == 1 ? garamond(false, true)
-                : Typeface.create("serif", Typeface.ITALIC));
+        paint.setTypeface(italicTypeface());
         paint.setTextAlign(Paint.Align.RIGHT);
         String dateLabel = LocalDate.now().format(
                 DateTimeFormatter.ofPattern("d MMMM yyyy", loc()));
@@ -2118,6 +2277,9 @@ public class MainActivity extends Activity {
             sliderRow.setGravity(Gravity.CENTER_VERTICAL);
             sliderRow.setPadding(dp(10), 0, dp(10), 0);
             SeekBar slider = new SeekBar(this);
+            slider.setProgressTintList(android.content.res.ColorStateList.valueOf(GOLD));
+            slider.setThumbTintList(android.content.res.ColorStateList.valueOf(GOLD));
+            slider.setProgressBackgroundTintList(android.content.res.ColorStateList.valueOf(BORDER));
             slider.setMax(20);
             slider.setProgress(Math.max(1, shares[i] / 5));
             TextView shareLabel = text(shares[i] + " %", 14, GOLD, true);
@@ -2566,7 +2728,7 @@ public class MainActivity extends Activity {
         et.setTypeface(appTypeface(false));
         et.setHintTextColor(TEXT2);
         et.setTextSize(15 * zoom());
-        et.setBackground(rounded(SURFACE, BORDER, 14));
+        et.setBackground(rounded(SURFACE2, BORDER, 14));
         et.setPadding(dp(12), dp(10), dp(12), dp(10));
         if (numeric) et.setInputType(InputType.TYPE_CLASS_NUMBER
                 | InputType.TYPE_NUMBER_FLAG_DECIMAL);
@@ -2620,7 +2782,7 @@ public class MainActivity extends Activity {
         for (int i = 0; i < options.length; i++) {
             if (options[i].equals(current)) sp.setSelection(i);
         }
-        sp.setBackground(rounded(SURFACE, BORDER, 14));
+        sp.setBackground(rounded(SURFACE2, BORDER, 14));
         sp.setPopupBackgroundDrawable(rounded(SURFACE, BORDER, 16));
         sp.setPadding(dp(8), dp(8), dp(8), dp(8));
         page.addView(sp, matchWrap());
@@ -2657,7 +2819,7 @@ public class MainActivity extends Activity {
         ac.setTypeface(appTypeface(false));
         ac.setHintTextColor(TEXT2);
         ac.setTextSize(15 * zoom());
-        ac.setBackground(rounded(SURFACE, BORDER, 14));
+        ac.setBackground(rounded(SURFACE2, BORDER, 14));
         ac.setPadding(dp(12), dp(10), dp(12), dp(10));
         ac.setThreshold(1);
         ArrayAdapter<String> adapter = new ArrayAdapter<String>(this,
@@ -2826,7 +2988,7 @@ public class MainActivity extends Activity {
         if (!isNew) {
             spacer(page, 10);
             Button delete = button("Supprimer cette montre", false);
-            delete.setTextColor(0xFFE88A7A);
+            delete.setTextColor(effectiveLight() ? 0xFFB3261E : 0xFFE88A7A);
             delete.setOnClickListener(v -> new Dlg()
                     .setTitle("Supprimer " + editing.title() + " ?")
                     .setMessage("La fiche et son historique de porté seront retirés du tiroir. "
@@ -3199,7 +3361,7 @@ public class MainActivity extends Activity {
                             cell.addView(more);
                         }
                     } else {
-                        TextView dot = text("·", 16, 0xFF9D9078, false);
+                        TextView dot = text("·", 16, TEXT2, false);
                         dot.setGravity(Gravity.CENTER);
                         cell.addView(dot);
                     }
@@ -3348,6 +3510,9 @@ public class MainActivity extends Activity {
                 row.addView(nm, new LinearLayout.LayoutParams(dp(104),
                         ViewGroup.LayoutParams.WRAP_CONTENT));
                 SeekBar slider = new SeekBar(this);
+            slider.setProgressTintList(android.content.res.ColorStateList.valueOf(GOLD));
+            slider.setThumbTintList(android.content.res.ColorStateList.valueOf(GOLD));
+            slider.setProgressBackgroundTintList(android.content.res.ColorStateList.valueOf(BORDER));
                 slider.setMax(20);
                 slider.setProgress(Math.max(1, dayShares[i] / 5));
                 row.addView(slider, new LinearLayout.LayoutParams(0,
@@ -3444,7 +3609,7 @@ public class MainActivity extends Activity {
             card.addView(actions, matchWrap());
             spacer(card, 8);
             Button remove = button("Retirer de cette journée", false);
-            remove.setTextColor(0xFFE88A7A);
+            remove.setTextColor(effectiveLight() ? 0xFFB3261E : 0xFFE88A7A);
             remove.setOnClickListener(v -> {
                 store.removeFromDay(date, w.id);
                 store.save();
@@ -3474,7 +3639,7 @@ public class MainActivity extends Activity {
         newTag.setTextColor(TEXT);
         newTag.setHintTextColor(TEXT2);
         newTag.setTypeface(appTypeface(false));
-        newTag.setBackground(rounded(SURFACE, BORDER, 12));
+        newTag.setBackground(rounded(SURFACE2, BORDER, 12));
         newTag.setPadding(dp(12), dp(10), dp(12), dp(10));
         newTag.setSingleLine(true);
         box.addView(newTag, matchWrap());
@@ -3562,6 +3727,8 @@ public class MainActivity extends Activity {
         box.addView(toIn, matchWrap());
         spacer(box, 10);
         android.widget.Switch sw = new android.widget.Switch(this);
+        sw.setThumbTintList(android.content.res.ColorStateList.valueOf(GOLD));
+        sw.setTrackTintList(android.content.res.ColorStateList.valueOf(BORDER));
         sw.setText(tr("Jusqu’à aujourd’hui"));
         sw.setTextColor(TEXT); sw.setTypeface(appTypeface(false));
         sw.setChecked(uiPrefs.getBoolean("statsToToday", true));
@@ -3656,6 +3823,7 @@ public class MainActivity extends Activity {
                 handle.setPadding(dp(12), dp(8), dp(12), dp(8));
                 row.addView(handle);
                 android.widget.CheckBox cb = new android.widget.CheckBox(this);
+                cb.setButtonTintList(android.content.res.ColorStateList.valueOf(GOLD));
                 cb.setText(tr(labels.get(key)));
                 cb.setTextColor(TEXT); cb.setTypeface(appTypeface(false)); cb.setTextSize(15);
                 cb.setChecked(statShown(key));
@@ -4728,8 +4896,10 @@ public class MainActivity extends Activity {
         bar.setBackground(rounded(SURFACE2, BORDER, 12));
         bar.setClipToOutline(true);
         addSegment(bar, mech, GOLD, contrastOn(GOLD), "Mécanique " + pct(mech, total));
-        addSegment(bar, quartz, TEAL, contrastOn(TEAL), "Quartz " + pct(quartz, total));
-        addSegment(bar, unknown, 0xFF5A4B36, contrastOn(0xFF5A4B36), pct(unknown, total));
+        int quartzCol = blend(GOLD, BG, 0.38f);
+        addSegment(bar, quartz, quartzCol, contrastOn(quartzCol), "Quartz " + pct(quartz, total));
+        int unknownCol = blend(TEXT2, BG, 0.25f);
+        addSegment(bar, unknown, unknownCol, contrastOn(unknownCol), pct(unknown, total));
         if (total == 0) addSegment(bar, 1, SURFACE2, TEXT2, "—");
         return bar;
     }
@@ -5467,7 +5637,7 @@ public class MainActivity extends Activity {
         spacer(appearance, 12);
         appearance.addView(text("POLICE", 11, GOLD, true));
         spacer(appearance, 6);
-        appearance.addView(segmented(new String[]{"Système", "Garamond"},
+        appearance.addView(segmented(new String[]{"Inter", "Garamond", "Système"},
                 fontMode, idx -> {
                     fontMode = idx;
                     saveAppearance();
@@ -5479,6 +5649,9 @@ public class MainActivity extends Activity {
         appearance.addView(text("Textes, cases et menu grandissent ensemble.",
                 12.5f, TEXT2, false));
         SeekBar zoomBar = new SeekBar(this);
+            zoomBar.setProgressTintList(android.content.res.ColorStateList.valueOf(GOLD));
+            zoomBar.setThumbTintList(android.content.res.ColorStateList.valueOf(GOLD));
+            zoomBar.setProgressBackgroundTintList(android.content.res.ColorStateList.valueOf(BORDER));
         zoomBar.setMax(6);              // 85, 90, …, 115 %
         zoomBar.setProgress((zoomPct - 85) / 5);
         zoomBar.setOnSeekBarChangeListener(new SeekBar.OnSeekBarChangeListener() {
@@ -5494,15 +5667,6 @@ public class MainActivity extends Activity {
         });
         appearance.addView(zoomBar, matchWrap());
         page.addView(appearance, matchWrap());
-        spacer(page, 10);
-
-        LinearLayout privacy = card(SURFACE, BORDER);
-        privacy.addView(text("100 % local, 100 % privé", 16, TEXT, true));
-        privacy.addView(text("Aucun compte, aucun cloud, aucune permission réseau. "
-                + "Ta collection, tes numéros de série et ton journal de porté restent sur ce téléphone. "
-                + "Les photos et factures sont référencées depuis ta galerie et tes fichiers, jamais copiées.",
-                13, TEXT2, false));
-        page.addView(privacy, matchWrap());
         spacer(page, 10);
 
         LinearLayout backup = card(SURFACE, BORDER);
@@ -5550,11 +5714,11 @@ public class MainActivity extends Activity {
         spacer(page, 10);
 
         LinearLayout about = card(SURFACE, BORDER);
+        about.setClickable(true);
+        about.setOnClickListener(v -> showAbout());
         about.addView(text("À propos", 16, TEXT, true));
-        about.addView(text("Watch Drawer 1.7.3\n"
-                + "Ton tiroir à montres, ton journal de porté, tes papiers.\n"
-                + "Précision longue durée par points de synchronisation, sans micro.\n"
-                + "Police EB Garamond, SIL Open Font License 1.1, licence incluse dans l’appli.",
+        about.addView(text("Watch Drawer 1.8.2 · Your collection, enhanced\n"
+                + "Toucher pour rejouer l’animation et lire le manifesto.",
                 13, TEXT2, false));
         page.addView(about, matchWrap());
 

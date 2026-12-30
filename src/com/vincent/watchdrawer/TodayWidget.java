@@ -58,12 +58,15 @@ public class TodayWidget extends AppWidgetProvider {
             boolean en = Locale.getDefault().getLanguage().equals("en");
             int fontMode = 1; // défaut Garamond, corrigé à la 1re synchro de l'appli
             String subtitle = null;
+            int wBg = 0, wTitle = 0, wSub = 0, wStroke = 0;
             try {
                 SharedPreferences wp = ctx.getSharedPreferences("widget", Context.MODE_PRIVATE);
                 int langMode = wp.getInt("langMode", 0);
                 if (langMode == 2) en = true;
                 else if (langMode == 1) en = false;
                 fontMode = wp.getInt("fontMode", 1);
+                wBg = wp.getInt("wBg", 0); wTitle = wp.getInt("wTitle", 0);
+                wSub = wp.getInt("wSub", 0); wStroke = wp.getInt("wStroke", 0);
                 String name = wp.getString("todayName", "");
                 String date = wp.getString("todayDate", "");
                 if (name != null && !name.isEmpty()
@@ -94,11 +97,13 @@ public class TodayWidget extends AppWidgetProvider {
 
             RemoteViews views = null;
             try {
-                Bitmap text = renderText(ctx, title, subtitle, garamond,
-                        widthDp, titleSp, subSp);
+                Bitmap text = renderText(ctx, title, subtitle, fontMode,
+                        widthDp, titleSp, subSp, wTitle, wSub);
                 if (text != null) {
                     views = new RemoteViews(ctx.getPackageName(), R.layout.widget_pill);
                     views.setImageViewBitmap(R.id.widget_text, text);
+                    if (wBg != 0) views.setImageViewBitmap(R.id.widget_bg,
+                            renderPill(ctx, widthDp, wBg, wStroke));
                     views.setContentDescription(R.id.widget_root, title + ". " + subtitle);
                 }
             } catch (Exception ignored) { views = null; }
@@ -106,6 +111,8 @@ public class TodayWidget extends AppWidgetProvider {
                 views = new RemoteViews(ctx.getPackageName(),
                         garamond ? R.layout.widget_pill_text
                                  : R.layout.widget_pill_system);
+                if (wTitle != 0) views.setTextColor(R.id.widget_title, wTitle);
+                if (wSub != 0) views.setTextColor(R.id.widget_subtitle, wSub);
                 views.setTextViewText(R.id.widget_title, title);
                 views.setTextViewText(R.id.widget_subtitle, subtitle);
                 views.setTextViewTextSize(R.id.widget_title,
@@ -125,9 +132,26 @@ public class TodayWidget extends AppWidgetProvider {
         }
     }
 
+    /** Pilule aux couleurs du thème choisi, synchronisées par l'appli. */
+    private static Bitmap renderPill(Context ctx, int widthDp, int bg, int stroke) {
+        float d = ctx.getResources().getDisplayMetrics().density;
+        int w = Math.max(80, Math.round(widthDp * d)), h = Math.round(62 * d);
+        Bitmap bmp = Bitmap.createBitmap(w, h, Bitmap.Config.ARGB_8888);
+        Canvas c = new Canvas(bmp);
+        Paint p = new Paint(Paint.ANTI_ALIAS_FLAG);
+        android.graphics.RectF r = new android.graphics.RectF(1.5f * d, 1.5f * d, w - 1.5f * d, h - 1.5f * d);
+        p.setStyle(Paint.Style.FILL); p.setColor(bg);
+        c.drawRoundRect(r, h / 2f, h / 2f, p);
+        if (stroke != 0) {
+            p.setStyle(Paint.Style.STROKE); p.setStrokeWidth(3 * d); p.setColor(stroke);
+            c.drawRoundRect(r, h / 2f, h / 2f, p);
+        }
+        return bmp;
+    }
+
     /** Rend titre + sous-titre dans la police choisie, couleurs du thème. */
     private static Bitmap renderText(Context ctx, String title, String subtitle,
-            boolean garamond, int widthDp, float titleSp, float subSp) {
+            int fontMode, int widthDp, float titleSp, float subSp, int wTitle, int wSub) {
         DisplayMetrics dm = ctx.getResources().getDisplayMetrics();
         float density = dm.density;
         // Zone texte : largeur widget moins paddings (12+12), icône 30, marge 8.
@@ -137,21 +161,24 @@ public class TodayWidget extends AppWidgetProvider {
         boolean night = (ctx.getResources().getConfiguration().uiMode
                 & Configuration.UI_MODE_NIGHT_MASK) == Configuration.UI_MODE_NIGHT_YES;
         Typeface titleFace, subFace;
-        if (garamond) {
+        if (fontMode == 1) {
             titleFace = ctx.getResources().getFont(R.font.eb_garamond_bold);
             subFace = ctx.getResources().getFont(R.font.eb_garamond);
-        } else {
+        } else if (fontMode == 2) {
             titleFace = Typeface.DEFAULT_BOLD;
             subFace = Typeface.DEFAULT;
+        } else {
+            titleFace = ctx.getResources().getFont(R.font.inter_semibold);
+            subFace = ctx.getResources().getFont(R.font.inter);
         }
         TextPaint titlePaint = new TextPaint(Paint.ANTI_ALIAS_FLAG);
         titlePaint.setTypeface(titleFace);
         titlePaint.setTextSize(titleSp * dm.scaledDensity);
-        titlePaint.setColor(night ? 0xFFF3E9D2 : 0xFF4A3520);
+        titlePaint.setColor(wTitle != 0 ? wTitle : night ? 0xFFFAF7F0 : 0xFF1D2C44);
         TextPaint subPaint = new TextPaint(Paint.ANTI_ALIAS_FLAG);
         subPaint.setTypeface(subFace);
         subPaint.setTextSize(subSp * dm.scaledDensity);
-        subPaint.setColor(night ? 0xFFE0C184 : 0xFF8A6238);
+        subPaint.setColor(wSub != 0 ? wSub : night ? 0xFFC9D2DE : 0xFF5A6B80);
         CharSequence t = TextUtils.ellipsize(title, titlePaint, w, TextUtils.TruncateAt.END);
         CharSequence s = TextUtils.ellipsize(subtitle, subPaint, w, TextUtils.TruncateAt.END);
         Bitmap bmp = Bitmap.createBitmap(w, h, Bitmap.Config.ARGB_8888);
