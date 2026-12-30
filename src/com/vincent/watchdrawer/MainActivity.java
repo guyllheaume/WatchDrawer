@@ -55,7 +55,7 @@ import java.util.Locale;
 import java.util.Map;
 
 /**
- * Watch Drawer 1.8.2 — tiroir, fiche, calendrier, stats.
+ * Watch Drawer 1.8.5 — tiroir, fiche, calendrier, stats.
  * UI 100 % programmatique, aucune dépendance, données 100 % locales.
  * Photos et documents référencés (URI persistante), jamais copiés.
  */
@@ -307,6 +307,7 @@ public class MainActivity extends Activity {
             neutralText = tr(t.toString()); neutralListener = l; return this;
         }
 
+        void dismiss() { close(); }
         private void close() {
             if (dialog == null || closing) return;
             closing = true;
@@ -925,7 +926,7 @@ public class MainActivity extends Activity {
     private void showAbout() {
         showLanding(() -> {
             LinearLayout body = column();
-            body.addView(text("Watch Drawer 1.8.2", 17, TEXT, true));
+            body.addView(text("Watch Drawer 1.8.5", 17, TEXT, true));
             spacer(body, 6);
             body.addView(text("Créateur : Vincent, passionné d’horlogerie, non-développeur. "
                     + "Application codée par une IA exécutant sa vision, testée version "
@@ -1272,6 +1273,35 @@ public class MainActivity extends Activity {
         return sv;
     }
 
+    /** Bandeau sticky générique (même design que les périodes Stats) :
+     *  copie fixe en haut, fond thème opaque, dès que la barre en ligne
+     *  atteint le haut de l'écran. Surcouche : aucun saut de mise en page,
+     *  roue crantée dégagée à droite. */
+    private View stickyWrap(LinearLayout page, View inline, View sticky) {
+        ScrollView sv = scroll(page);
+        FrameLayout wrap = new FrameLayout(this);
+        wrap.addView(sv, new FrameLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT));
+        sticky.setElevation(dp(6));
+        sticky.setVisibility(View.GONE);
+        FrameLayout.LayoutParams lp = new FrameLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT,
+                Gravity.TOP);
+        lp.setMargins(dp(16), insetTop + dp(8), dp(16) + dp(52), 0);
+        wrap.addView(sticky, lp);
+        Runnable update = () -> {
+            int[] loc = new int[2];
+            inline.getLocationOnScreen(loc);
+            int[] rootLoc = new int[2];
+            wrap.getLocationOnScreen(rootLoc);
+            sticky.setVisibility(loc[1] - rootLoc[1] < insetTop + dp(8)
+                    ? View.VISIBLE : View.GONE);
+        };
+        sv.getViewTreeObserver().addOnScrollChangedListener(update::run);
+        wrap.post(update);
+        return wrap;
+    }
+
     private void applyScrollPadding() {
         if (currentScrollInner == null) return;
         int bottom = Math.max(insetBottom + dp(104), imeBottom + dp(24));
@@ -1424,7 +1454,9 @@ public class MainActivity extends Activity {
     }
 
     /** Afficher : 2 / 3 / 4 / Liste / Boîte, glissables pour rapprocher le favori du pouce. */
-    private LinearLayout densitySelector() {
+    private LinearLayout densitySelector() { return densitySelector(false); }
+
+    private LinearLayout densitySelector(boolean barOnly) {
         LinearLayout wrap = column();
         LinearLayout row = new LinearLayout(this);
         row.setOrientation(LinearLayout.HORIZONTAL);
@@ -1447,15 +1479,12 @@ public class MainActivity extends Activity {
             if (on) tv.setBackground(rounded(GOLD, 0, 999));
             chips.add(tv);
             tv.setOnTouchListener(new View.OnTouchListener() {
-                float downRawX;
-                boolean dragging;
+                float downRawX, downRawY;
+                boolean dragging, vertical;
                 @Override public boolean onTouch(View v, MotionEvent ev) {
                     if (ev.getAction() == MotionEvent.ACTION_DOWN) {
-                        downRawX = ev.getRawX();
-                        dragging = false;
-                        if (v.getParent() != null) {
-                            v.getParent().requestDisallowInterceptTouchEvent(true);
-                        }
+                        downRawX = ev.getRawX(); downRawY = ev.getRawY();
+                        dragging = false; vertical = false;
                         return true;
                     }
                     int slot = Math.max(dp(40), v.getWidth());
@@ -1463,8 +1492,14 @@ public class MainActivity extends Activity {
                     int shift = Math.round(dx / slot);
                     int target = Math.max(0, Math.min(displayOrder.size() - 1, index + shift));
                     if (ev.getAction() == MotionEvent.ACTION_MOVE) {
-                        if (Math.abs(dx) > dp(8)) {
+                        float dy = ev.getRawY() - downRawY;
+                        if (!dragging && Math.abs(dy) > dp(12)
+                                && Math.abs(dy) > Math.abs(dx)) vertical = true;
+                        if (vertical) return false; // laisser la page défiler
+                        if (Math.abs(dx) > dp(8) && Math.abs(dx) > Math.abs(dy)) {
                             dragging = true;
+                            if (v.getParent() != null)
+                                v.getParent().requestDisallowInterceptTouchEvent(true);
                             v.setTranslationX(dx);
                             v.setElevation(dp(6));
                             // Saisi en surbrillance, emplacement de chute cerclé.
@@ -1485,10 +1520,14 @@ public class MainActivity extends Activity {
                         }
                         return true;
                     }
-                    if (ev.getAction() == MotionEvent.ACTION_UP
-                            || ev.getAction() == MotionEvent.ACTION_CANCEL) {
+                    if (ev.getAction() == MotionEvent.ACTION_CANCEL) {
+                        v.setTranslationX(0); v.setElevation(0);
+                        return true; // annulation (scroll) : aucune sélection
+                    }
+                    if (ev.getAction() == MotionEvent.ACTION_UP) {
                         v.setTranslationX(0);
                         v.setElevation(0);
+                        if (vertical) return true;
                         if (dragging && target != index) {
                             displayOrder.remove(index);
                             displayOrder.add(target, value);
@@ -1509,6 +1548,7 @@ public class MainActivity extends Activity {
             bar.addView(tv, new LinearLayout.LayoutParams(0,
                     ViewGroup.LayoutParams.WRAP_CONTENT, 1f));
         }
+        if (barOnly) return bar;
         row.addView(bar, new LinearLayout.LayoutParams(0,
                 ViewGroup.LayoutParams.WRAP_CONTENT, 1f));
         wrap.addView(row, matchWrap());
@@ -2051,7 +2091,8 @@ public class MainActivity extends Activity {
         spacer(page, 14);
 
         // Densité au choix : 2, 3, 4 pièces par ligne, ou liste détaillée
-        page.addView(densitySelector(), matchWrap());
+        LinearLayout densityInline = densitySelector();
+        page.addView(densityInline, matchWrap());
         spacer(page, 12);
 
         if (store.watches.isEmpty()) {
@@ -2184,7 +2225,8 @@ public class MainActivity extends Activity {
         add.setOnClickListener(v -> { editing = new Watch(); show("edition"); });
         page.addView(add, matchWrap());
 
-        return scroll(page);
+        // Affichage sticky : même bandeau que les périodes Stats.
+        return stickyWrap(page, densityInline, densitySelector(true));
     }
 
     /** Choix des montres portées un jour donné : photo de couverture, cases à cocher, sans limite. */
@@ -3160,12 +3202,17 @@ public class MainActivity extends Activity {
         return best;
     }
 
-    private View buildCalendar() {
-        LinearLayout page = column();
-        tabHeader(page, "Calendrier", "Journal de porté");
-        LinearLayout head = new LinearLayout(this);
-        head.setOrientation(LinearLayout.HORIZONTAL);
-        head.setGravity(Gravity.CENTER_VERTICAL);
+    /** Bandeau navigation calendrier, même taille/design que les périodes
+     *  Stats, sans couleur d'accent (le chip Mois/Semaine porte déjà
+     *  l'accent) : mois ou semaine en gras normal au centre, pilules
+     *  précédent/suivant en teinte tertiaire HERO (celle de l'encadré
+     *  montre du jour). En ligne et en copie sticky. */
+    private LinearLayout calendarNavBar() {
+        LinearLayout bar = new LinearLayout(this);
+        bar.setOrientation(LinearLayout.HORIZONTAL);
+        bar.setGravity(Gravity.CENTER_VERTICAL);
+        bar.setBackground(rounded(SURFACE, BORDER, 999));
+        bar.setPadding(dp(4), dp(4), dp(4), dp(4));
         String titleText;
         if (calendarWeekMode) {
             titleText = "Semaine du " + calendarWeekStart.format(
@@ -3176,18 +3223,41 @@ public class MainActivity extends Activity {
             titleText = monthLabel.substring(0, 1).toUpperCase(loc())
                     + monthLabel.substring(1);
         }
-        Button prev = button("‹", false);
+        TextView prev = text("‹", 18, TEXT, true);
+        prev.setGravity(Gravity.CENTER);
+        prev.setPadding(0, dp(6), 0, dp(6));
+        prev.setBackground(rounded(HERO, 0, 999));
+        prev.setContentDescription(tr(calendarWeekMode
+                ? "Semaine précédente" : "Mois précédent"));
         prev.setOnClickListener(v -> shiftCalendar(-1));
-        Button next = button("›", false);
-        next.setOnClickListener(v -> shiftCalendar(1));
-        head.addView(prev);
-        TextView monthTv = title(titleText);
-        monthTv.setGravity(Gravity.CENTER);
-        monthTv.setTextSize(22 * zoom());
-        head.addView(monthTv, new LinearLayout.LayoutParams(0,
+        bar.addView(prev, new LinearLayout.LayoutParams(dp(56),
+                ViewGroup.LayoutParams.WRAP_CONTENT));
+        TextView titleTv = text(titleText, 15, TEXT, true);
+        titleTv.setGravity(Gravity.CENTER);
+        titleTv.setSingleLine(true);
+        titleTv.setEllipsize(TextUtils.TruncateAt.END);
+        titleTv.setAutoSizeTextTypeUniformWithConfiguration(dp(11), dp(16), dp(1),
+                android.util.TypedValue.COMPLEX_UNIT_PX);
+        bar.addView(titleTv, new LinearLayout.LayoutParams(0,
                 ViewGroup.LayoutParams.WRAP_CONTENT, 1f));
-        head.addView(next);
-        page.addView(head, matchWrap());
+        TextView next = text("›", 18, TEXT, true);
+        next.setGravity(Gravity.CENTER);
+        next.setPadding(0, dp(6), 0, dp(6));
+        next.setBackground(rounded(HERO, 0, 999));
+        next.setContentDescription(tr(calendarWeekMode
+                ? "Semaine suivante" : "Mois suivant"));
+        next.setOnClickListener(v -> shiftCalendar(1));
+        bar.addView(next, new LinearLayout.LayoutParams(dp(56),
+                ViewGroup.LayoutParams.WRAP_CONTENT));
+        return bar;
+    }
+
+    private View buildCalendar() {
+        LinearLayout page = column();
+        tabHeader(page, "Calendrier", "Journal de porté");
+        LinearLayout calNav = calendarNavBar();
+        page.addView(calNav, matchWrap());
+        spacer(page, 8);
         page.addView(text("Glisse à gauche ou à droite pour changer de "
                 + (calendarWeekMode ? "semaine" : "mois")
                 + " · touche un jour pour ouvrir sa fiche", 12.5f, TEXT2, false));
@@ -3277,7 +3347,7 @@ public class MainActivity extends Activity {
                 page.addView(rowCard, matchWrap());
                 spacer(page, 8);
             }
-            return scroll(page);
+            return stickyWrap(page, calNav, calendarNavBar());
         }
 
         int filled = 0;
@@ -3406,7 +3476,7 @@ public class MainActivity extends Activity {
         sheet.addView(actions, matchWrap());
         page.addView(sheet, matchWrap());
 
-        return scroll(page);
+        return stickyWrap(page, calNav, calendarNavBar());
     }
 
     /** Fiche d’une journée : montres portées, photos en grand, actions. */
@@ -3937,7 +4007,7 @@ public class MainActivity extends Activity {
 
     private void showWatchMini(Watch w) {
         LinearLayout box = column();
-        box.addView(watchVisual(w, 170), matchWrap());
+        View miniPhoto = watchVisual(w, 170); box.addView(miniPhoto, matchWrap());
         spacer(box, 10);
         box.addView(text(w.title(), 20, TEXT, true));
         StringBuilder sb = new StringBuilder();
@@ -3951,11 +4021,13 @@ public class MainActivity extends Activity {
                 + (w.diameter.isEmpty() ? "" : " · " + mm(w.diameter))
                 + (w.waterResistance.isEmpty() ? "" : " · " + w.waterResistance), 13.5f, TEXT, false));
         box.addView(text("Portés : " + fmtDays(store.wearDays(w.id)) + " jours", 13.5f, GOLD, true));
-        new Dlg().setTitle("Mini fiche").setView(box)
+        Dlg miniDlg = new Dlg().setTitle("Mini fiche").setView(box)
                 .setNegativeButton("Fermer", null)
                 .setPositiveButton("Ouvrir la fiche", (d, x) -> {
                     selectedWatchId = w.id; show("fiche");
-                }).show();
+                });
+        miniPhoto.setOnClickListener(v -> { miniDlg.dismiss(); selectedWatchId = w.id; show("fiche"); });
+        miniDlg.show();
     }
 
     private org.json.JSONArray customStats() {
@@ -4096,12 +4168,10 @@ public class MainActivity extends Activity {
                 }).show();
     }
 
-    private View buildStats() {
-        LinearLayout page = column();
-        tabHeader(page, "Stats", "Tes montres en chiffres");
-        page.addView(text("Calculé depuis ton journal de porté, sans saisie en plus.", 13, TEXT2, false));
-        spacer(page, 12);
-
+    /** Barre des périodes Stats : pastilles glissables, ordre sauvegardé.
+     *  Utilisée en ligne dans la page et en copie sticky en haut pendant
+     *  le défilement (seules les périodes restent fixes, pas les autres chips). */
+    private LinearLayout buildStatsPeriodBar() {
         // Sélecteur de période, pastilles glissables, ordre sauvegardé
         LinearLayout period = new LinearLayout(this);
         period.setOrientation(LinearLayout.HORIZONTAL);
@@ -4119,25 +4189,32 @@ public class MainActivity extends Activity {
             final int value = order.get(i);
             final int index = i;
             boolean on = statsPeriod == value;
-            TextView tv = text(labels[value], 12.5f, on ? GOLD_DARK : TEXT2, on);
+            TextView tv = text(labels[value], 12f, on ? GOLD_DARK : TEXT2, on);
             tv.setGravity(Gravity.CENTER);
+            tv.setSingleLine(true);
             tv.setPadding(0, dp(8), 0, dp(8));
             if (on) tv.setBackground(rounded(GOLD, 0, 999));
             pchips.add(tv);
             tv.setOnTouchListener(new View.OnTouchListener() {
-                float downRawX; boolean dragging;
+                float downRawX, downRawY; boolean dragging, vertical;
                 @Override public boolean onTouch(View v, MotionEvent ev) {
                     if (ev.getAction() == MotionEvent.ACTION_DOWN) {
-                        downRawX = ev.getRawX(); dragging = false;
-                        if (v.getParent() != null) v.getParent().requestDisallowInterceptTouchEvent(true);
+                        downRawX = ev.getRawX(); downRawY = ev.getRawY();
+                        dragging = false; vertical = false;
                         return true;
                     }
                     int slot = Math.max(dp(40), v.getWidth());
                     float dx = ev.getRawX() - downRawX;
                     int target = Math.max(0, Math.min(order.size() - 1, index + Math.round(dx / slot)));
                     if (ev.getAction() == MotionEvent.ACTION_MOVE) {
-                        if (Math.abs(dx) > dp(8)) {
+                        float dy = ev.getRawY() - downRawY;
+                        if (!dragging && Math.abs(dy) > dp(12)
+                                && Math.abs(dy) > Math.abs(dx)) vertical = true;
+                        if (vertical) return false; // laisser la page défiler
+                        if (Math.abs(dx) > dp(8) && Math.abs(dx) > Math.abs(dy)) {
                             dragging = true;
+                            if (v.getParent() != null)
+                                v.getParent().requestDisallowInterceptTouchEvent(true);
                             v.setTranslationX(dx); v.setElevation(dp(6));
                             tv.setBackground(roundedStroke(GOLD, GOLD, 999, 2));
                             tv.setTextColor(GOLD_DARK);
@@ -4156,9 +4233,13 @@ public class MainActivity extends Activity {
                         }
                         return true;
                     }
-                    if (ev.getAction() == MotionEvent.ACTION_UP
-                            || ev.getAction() == MotionEvent.ACTION_CANCEL) {
+                    if (ev.getAction() == MotionEvent.ACTION_CANCEL) {
                         v.setTranslationX(0); v.setElevation(0);
+                        return true; // annulation (scroll) : aucune sélection
+                    }
+                    if (ev.getAction() == MotionEvent.ACTION_UP) {
+                        v.setTranslationX(0); v.setElevation(0);
+                        if (vertical) return true;
                         if (dragging && target != index) {
                             order.remove(index); order.add(target, value);
                             StringBuilder sb = new StringBuilder();
@@ -4180,6 +4261,16 @@ public class MainActivity extends Activity {
             period.addView(tv, new LinearLayout.LayoutParams(0,
                     ViewGroup.LayoutParams.WRAP_CONTENT, 1f));
         }
+        return period;
+    }
+
+    private View buildStats() {
+        LinearLayout page = column();
+        tabHeader(page, "Stats", "Tes montres en chiffres");
+        page.addView(text("Calculé depuis ton journal de porté, sans saisie en plus.", 13, TEXT2, false));
+        spacer(page, 12);
+
+        LinearLayout period = buildStatsPeriodBar();
         page.addView(period, matchWrap());
         if (statsPeriod == 4) {
             spacer(page, 8);
@@ -4197,29 +4288,38 @@ public class MainActivity extends Activity {
         shownRow.setOrientation(LinearLayout.HORIZONTAL);
         TextView shownChip = text("Stats affichées", 13, TEXT2, true);
         shownChip.setGravity(Gravity.CENTER);
-        shownChip.setPadding(dp(16), dp(9), dp(16), dp(9));
+        shownChip.setPadding(dp(6), dp(7), dp(6), dp(7));
+        shownChip.setSingleLine(true);
+        shownChip.setMaxLines(1);
+        shownChip.setEllipsize(android.text.TextUtils.TruncateAt.END);
+        shownChip.setAutoSizeTextTypeUniformWithConfiguration(dp(9), dp(14), dp(1), android.util.TypedValue.COMPLEX_UNIT_PX);
         shownChip.setBackground(rounded(SURFACE, BORDER, 999));
         shownChip.setOnClickListener(v -> chooseStatsShown());
-        shownRow.addView(shownChip, new LinearLayout.LayoutParams(0,
-                ViewGroup.LayoutParams.WRAP_CONTENT, 1f));
+        shownRow.addView(shownChip, new LinearLayout.LayoutParams(0, dp(38), 1f));
         spacerH(shownRow, 10);
         TextView createChip = text("＋ Créer une stat", 13, GOLD_DARK, true);
         createChip.setGravity(Gravity.CENTER);
-        createChip.setPadding(dp(16), dp(9), dp(16), dp(9));
+        createChip.setPadding(dp(6), dp(7), dp(6), dp(7));
+        createChip.setSingleLine(true);
+        createChip.setMaxLines(1);
+        createChip.setEllipsize(android.text.TextUtils.TruncateAt.END);
+        createChip.setAutoSizeTextTypeUniformWithConfiguration(dp(9), dp(14), dp(1), android.util.TypedValue.COMPLEX_UNIT_PX);
         createChip.setBackground(rounded(GOLD, GOLD, 999));
         createChip.setOnClickListener(v -> createCustomStat());
-        shownRow.addView(createChip, new LinearLayout.LayoutParams(0,
-                ViewGroup.LayoutParams.WRAP_CONTENT, 1f));
+        shownRow.addView(createChip, new LinearLayout.LayoutParams(0, dp(38), 1.3f));
         spacerH(shownRow, 10);
         TextView duelChip = text("⚔ Duel", 13, TEXT, true);
         duelChip.setGravity(Gravity.CENTER);
-        duelChip.setPadding(dp(16), dp(9), dp(16), dp(9));
+        duelChip.setPadding(dp(6), dp(7), dp(6), dp(7));
+        duelChip.setSingleLine(true);
+        duelChip.setMaxLines(1);
+        duelChip.setEllipsize(android.text.TextUtils.TruncateAt.END);
+        duelChip.setAutoSizeTextTypeUniformWithConfiguration(dp(9), dp(14), dp(1), android.util.TypedValue.COMPLEX_UNIT_PX);
         duelChip.setBackground(rounded(SURFACE, GOLD, 999));
         duelChip.setOnClickListener(v -> createDuel());
-        shownRow.addView(duelChip, new LinearLayout.LayoutParams(0,
-                ViewGroup.LayoutParams.WRAP_CONTENT, 0.7f));
+        shownRow.addView(duelChip, new LinearLayout.LayoutParams(0, dp(38), 0.6f));
         page.addView(shownRow, matchWrap());
-        spacer(page, 2);
+        spacer(page, 6); // écart chips -> première stat : 6 dp, aucun spacer caché (cartes insérées plus bas)
 
         Map<String, View> statCards = new java.util.LinkedHashMap<>();
         // Jours portés dans la période
@@ -4287,7 +4387,6 @@ public class MainActivity extends Activity {
                         + " — précise le mouvement dans les fiches.", 13, GOLD, false));
             }
             statCards.put("movement", moveCard);
-            spacer(page, 10);
 
             LinearLayout sizeCard = card(SURFACE, BORDER);
             sizeCard.addView(text("Par taille de boitier", 17, TEXT, true));
@@ -4300,7 +4399,6 @@ public class MainActivity extends Activity {
                 sizeCard.addView(text(fmtDays(noSize) + " jour(s) sans diamètre renseigné.", 12.5f, GOLD, false));
             }
             statCards.put("size", sizeCard);
-            spacer(page, 10);
 
             // Rotation par montre : camembert légendé
             LinearLayout rotCard = card(SURFACE, BORDER);
@@ -4345,7 +4443,6 @@ public class MainActivity extends Activity {
                 spacer(rotCard, 5);
             }
             statCards.put("rotation", rotCard);
-            spacer(page, 10);
 
             // Classement coût par porté sur la période, meilleur au pire
             LinearLayout costCard = card(SURFACE, BORDER);
@@ -4379,7 +4476,6 @@ public class MainActivity extends Activity {
                 }
             }
             statCards.put("cost", costCard);
-            spacer(page, 10);
 
             // Stats par boîte : chaque porté compte pour la boîte du jour porté
             LinearLayout boxCard = card(SURFACE, BORDER);
@@ -4425,7 +4521,6 @@ public class MainActivity extends Activity {
                 spacer(boxCard, 5);
             }
             statCards.put("box", boxCard);
-            spacer(page, 10);
 
             // Stats par tag, pondérées comme le reste
             if (!store.tagBank.isEmpty()) {
@@ -4470,7 +4565,6 @@ public class MainActivity extends Activity {
                     spacer(tagCard, 5);
                 }
                 statCards.put("tag", tagCard);
-                spacer(page, 10);
             }
         }
 
@@ -4539,7 +4633,6 @@ public class MainActivity extends Activity {
                 }
             }
             statCards.put("dust", neglectCard);
-            spacer(page, 10);
             // Stats perso créées par Vincent
             Map<String, Double> perWatch = new HashMap<>();
             for (int ei = 0; ei < entries.size(); ei++) {
@@ -4870,7 +4963,33 @@ public class MainActivity extends Activity {
         }
 
 
-        return scroll(page);
+        // Périodes sticky : dès que la barre en ligne atteint le haut de
+        // l'écran, sa copie reste fixe en haut (sous la zone système, à
+        // gauche de la roue crantée) pour changer de période sans remonter.
+        // Fond thème opaque, aucun saut de mise en page (surcouche).
+        ScrollView sv = scroll(page);
+        FrameLayout wrap = new FrameLayout(this);
+        wrap.addView(sv, new FrameLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT));
+        LinearLayout stickyPeriod = buildStatsPeriodBar();
+        stickyPeriod.setElevation(dp(6));
+        stickyPeriod.setVisibility(View.GONE);
+        FrameLayout.LayoutParams stickyLp = new FrameLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT,
+                Gravity.TOP);
+        stickyLp.setMargins(dp(16), insetTop + dp(8), dp(16) + dp(52), 0);
+        wrap.addView(stickyPeriod, stickyLp);
+        Runnable updateSticky = () -> {
+            int[] loc = new int[2];
+            period.getLocationOnScreen(loc);
+            int[] rootLoc = new int[2];
+            wrap.getLocationOnScreen(rootLoc);
+            stickyPeriod.setVisibility(loc[1] - rootLoc[1] < insetTop + dp(8)
+                    ? View.VISIBLE : View.GONE);
+        };
+        sv.getViewTreeObserver().addOnScrollChangedListener(updateSticky::run);
+        wrap.post(updateSticky);
+        return wrap;
     }
 
     private String powerReserveLabel(Watch w) {
@@ -5100,30 +5219,40 @@ public class MainActivity extends Activity {
         page.addView(list, matchWrap());
     }
 
+    /** Bandeau Mesures Accuracy / Power reserve, même design que les
+     *  périodes Stats : pilule unique, sélection accentuée. En ligne et
+     *  en copie sticky. */
+    private LinearLayout mesuresModeBar() {
+        LinearLayout bar = new LinearLayout(this);
+        bar.setOrientation(LinearLayout.HORIZONTAL);
+        bar.setBackground(rounded(SURFACE, BORDER, 999));
+        bar.setPadding(dp(4), dp(4), dp(4), dp(4));
+        String[] modes = {"Précision", "Réserve de marche"};
+        for (int i = 0; i < 2; i++) {
+            final int mode = i;
+            boolean on = mesuresMode == i;
+            TextView chip = text(modes[i], 13, on ? GOLD_DARK : TEXT2, on);
+            chip.setGravity(Gravity.CENTER);
+            chip.setSingleLine(true);
+            chip.setPadding(0, dp(8), 0, dp(8));
+            if (on) chip.setBackground(rounded(GOLD, 0, 999));
+            chip.setOnClickListener(v -> { mesuresMode = mode; show("precision"); });
+            bar.addView(chip, new LinearLayout.LayoutParams(0,
+                    ViewGroup.LayoutParams.WRAP_CONTENT, 1f));
+        }
+        return bar;
+    }
+
     private View buildPrecisionHub() {
         LinearLayout page = column();
         tabHeader(page, "Mesures", "Précision et réserve de marche");
         spacer(page, 8);
-        LinearLayout modeRow = new LinearLayout(this);
-        modeRow.setOrientation(LinearLayout.HORIZONTAL);
-        String[] modes = {"Précision", "Réserve de marche"};
-        for (int i = 0; i < 2; i++) {
-            final int mode = i;
-            TextView chip = text(modes[i], 13, mesuresMode == i ? GOLD_DARK : TEXT2,
-                    mesuresMode == i);
-            chip.setGravity(Gravity.CENTER);
-            chip.setPadding(dp(14), dp(9), dp(14), dp(9));
-            chip.setBackground(rounded(mesuresMode == i ? GOLD : SURFACE, BORDER, 999));
-            chip.setOnClickListener(v -> { mesuresMode = mode; show("precision"); });
-            modeRow.addView(chip, new LinearLayout.LayoutParams(0,
-                    ViewGroup.LayoutParams.WRAP_CONTENT, 1f));
-            if (i == 0) spacerH(modeRow, 10);
-        }
-        page.addView(modeRow, matchWrap());
+        LinearLayout modeBar = mesuresModeBar();
+        page.addView(modeBar, matchWrap());
         spacer(page, 12);
         if (mesuresMode == 1) {
             buildReserve(page);
-            return scroll(page);
+            return stickyWrap(page, modeBar, mesuresModeBar());
         }
         LinearLayout clockCard = card(HERO, GOLD);
         clockCard.addView(text("Heure réelle", 13, TEXT2, true));
@@ -5275,7 +5404,7 @@ public class MainActivity extends Activity {
             spacer(list, 6);
         }
         page.addView(list, matchWrap());
-        return scroll(page);
+        return stickyWrap(page, modeBar, mesuresModeBar());
     }
 
     private View buildPrecision() {
@@ -5708,8 +5837,8 @@ public class MainActivity extends Activity {
                     maybeAutoBackup();
                     show("reglages");
                 }), matchWrap());
-        backup.addView(text("Écrite dans le dossier de l’appli sur le téléphone, sans permission. "
-                + "L’export manuel reste la copie à garder ailleurs.", 12, TEXT2, false));
+        backup.addView(text("Exporte tes données en JSON. Tes photos ne sont pas "
+                + "sauvegardées dans l’appli, pour la garder légère.", 12, TEXT2, false));
         page.addView(backup, matchWrap());
         spacer(page, 10);
 
@@ -5717,7 +5846,7 @@ public class MainActivity extends Activity {
         about.setClickable(true);
         about.setOnClickListener(v -> showAbout());
         about.addView(text("À propos", 16, TEXT, true));
-        about.addView(text("Watch Drawer 1.8.2 · Your collection, enhanced\n"
+        about.addView(text("Watch Drawer 1.8.5 · Your collection, enhanced\n"
                 + "Toucher pour rejouer l’animation et lire le manifesto.",
                 13, TEXT2, false));
         page.addView(about, matchWrap());
