@@ -12,7 +12,7 @@ No account. No cloud. No tracking. **Zero Android permissions.**
 
 <p><img src="screenshots/icon.png" width="96" alt="Watch Drawer icon"></p>
 
-<img src="screenshots/01-drawer.jpg" width="220" alt="Drawer"> <img src="screenshots/02-boxes.jpg" width="220" alt="Boxes"> <img src="screenshots/03-calendar.jpg" width="220" alt="Calendar"> <img src="screenshots/04-stats.jpg" width="220" alt="Stats"> <img src="screenshots/05-accuracy.jpg" width="220" alt="Accuracy">
+<img src="screenshots/01-drawer.png" width="220" alt="Drawer"> <img src="screenshots/02-box.png" width="220" alt="Box"> <img src="screenshots/03-calendar.png" width="220" alt="Calendar"> <img src="screenshots/04-day.png" width="220" alt="Day sheet"> <img src="screenshots/05-stats-rotation.png" width="220" alt="Stats rotation"> <img src="screenshots/06-stats-shown.png" width="220" alt="Stats shown"> <img src="screenshots/07-create-stat.png" width="220" alt="Create a stat"> <img src="screenshots/08-power-reserve.png" width="220" alt="Power reserve"> <img src="screenshots/09-accuracy.png" width="220" alt="Accuracy"> <img src="screenshots/10-stats.png" width="220" alt="Stats">
 
 ## Features
 
