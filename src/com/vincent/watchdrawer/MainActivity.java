@@ -55,7 +55,7 @@ import java.util.Locale;
 import java.util.Map;
 
 /**
- * Watch Drawer 2.0.0 — tiroir, fiche, calendrier, stats.
+ * Watch Drawer 2.0.7 — tiroir, fiche, calendrier, stats.
  * UI 100 % programmatique, aucune dépendance, données 100 % locales.
  * Photos et documents référencés (URI persistante), jamais copiés.
  */
@@ -669,6 +669,8 @@ public class MainActivity extends Activity {
     private Store store;
     private FrameLayout content;
     private LinearLayout navBar;
+    private boolean navForwarding;
+    private float navDownX; private boolean navDragging;
     private View gearView;
 
     private String screen = "tiroir";       // tiroir / calendrier / stats / reglages / fiche / edition
@@ -926,7 +928,7 @@ public class MainActivity extends Activity {
     private void showAbout() {
         showLanding(() -> {
             LinearLayout body = column();
-            body.addView(text("Watch Drawer 2.0.0", 17, TEXT, true));
+            body.addView(text("Watch Drawer 2.0.7", 17, TEXT, true));
             spacer(body, 6);
             body.addView(text("Créateur : Vincent, passionné d’horlogerie, non-développeur. "
                     + "Application codée par une IA exécutant sa vision, testée version "
@@ -1025,6 +1027,48 @@ public class MainActivity extends Activity {
     /** Glisser horizontal dans le calendrier : mois/semaine précédent ou suivant. */
     @Override
     public boolean dispatchTouchEvent(MotionEvent ev) {
+        if (navBar != null && navBar.getVisibility() == View.VISIBLE) {
+            int[] loc = new int[2]; navBar.getLocationOnScreen(loc);
+            boolean inNav = ev.getRawY() >= loc[1] && ev.getRawY() <= loc[1] + navBar.getHeight()
+                    && ev.getRawX() >= loc[0] && ev.getRawX() <= loc[0] + navBar.getWidth();
+            if (ev.getAction() == MotionEvent.ACTION_DOWN && inNav) {
+                navDownX = ev.getRawX(); navDragging = false;
+            } else if (ev.getAction() == MotionEvent.ACTION_MOVE && inNav
+                    && Math.abs(ev.getRawX() - navDownX) > dp(24)) {
+                navDragging = true;
+                int hi = Math.max(0, Math.min(3,
+                        (int) ((ev.getRawX() - loc[0]) / Math.max(1, navBar.getWidth()) * 4)));
+                for (int i = 0; i < navBar.getChildCount(); i++) {
+                    View child = navBar.getChildAt(i);
+                    boolean on = i == hi;
+                    child.setBackground(on ? rounded(blend(SURFACE2, GOLD, 0.35f), 0, 999) : null);
+                    child.animate().scaleX(on ? 1.06f : 1f).scaleY(on ? 1.06f : 1f)
+                            .setDuration(120).start();
+                }
+                return true;
+            } else if (ev.getAction() == MotionEvent.ACTION_UP && navDragging) {
+                navDragging = false;
+                String[] dests = {"tiroir", "calendrier", "stats", "precision"};
+                int idx = Math.max(0, Math.min(3,
+                        (int) ((ev.getRawX() - loc[0]) / Math.max(1, navBar.getWidth()) * 4)));
+                String dest = dests[idx];
+                if (!dest.equals(screen) && content.getChildCount() > 0) {
+                    View cur = content.getChildAt(0);
+                    cur.animate().alpha(0f).scaleX(1.04f).scaleY(1.04f).translationY(-dp(14)).setDuration(260)
+                            .withEndAction(() -> {
+                                show(dest);
+                                if (content.getChildCount() > 0) {
+                                    View nw = content.getChildAt(0);
+                                    nw.setAlpha(0f); nw.setScaleX(1.04f); nw.setScaleY(1.04f);
+                                    nw.setTranslationY(dp(14));
+                                    nw.animate().alpha(1f).scaleX(1f).scaleY(1f).translationY(0f)
+                                            .setDuration(260).start();
+                                }
+                            }).start();
+                }
+                return true;
+            }
+        }
         if (screen.equals("calendrier")) {
             if (ev.getAction() == MotionEvent.ACTION_DOWN) {
                 touchDownX = ev.getX();
@@ -1128,6 +1172,41 @@ public class MainActivity extends Activity {
         navBar.setBackground(rounded(NAV, BORDER, 999));
         navBar.setPadding(dp(6), dp(4), dp(6), dp(4));
         navBar.setElevation(dp(8));
+        navBar.setOnTouchListener(new View.OnTouchListener() {
+            float startX = -1; boolean dragged = false;
+            public boolean onTouch(View v, android.view.MotionEvent e) {
+                String[] dests = {"tiroir", "calendrier", "stats", "precision"};
+                if (e.getAction() == android.view.MotionEvent.ACTION_DOWN) {
+                    startX = e.getX(); dragged = false; return false;
+                }
+                if (e.getAction() == android.view.MotionEvent.ACTION_MOVE
+                        && Math.abs(e.getX() - startX) > dp(24)) { dragged = true; return true; }
+                if (e.getAction() == android.view.MotionEvent.ACTION_UP && dragged) {
+                    int idx = Math.max(0, Math.min(3,
+                            (int) (e.getX() / Math.max(1, v.getWidth()) * 4)));
+                    String dest = dests[idx];
+                    if (!dest.equals(screen) && content.getChildCount() > 0) {
+                        View cur = content.getChildAt(0);
+                        cur.animate().alpha(0f).scaleX(0.985f).scaleY(0.985f)
+                                .setDuration(250)
+                                .setInterpolator(new android.view.animation.AccelerateInterpolator())
+                                .withEndAction(() -> {
+                                    show(dest);
+                                    if (content.getChildCount() > 0) {
+                                        View nw = content.getChildAt(0);
+                                        nw.setAlpha(0f); nw.setScaleX(0.985f); nw.setScaleY(0.985f);
+                                        nw.animate().alpha(1f).scaleX(1f).scaleY(1f)
+                                                .setDuration(250)
+                                                .setInterpolator(new android.view.animation.DecelerateInterpolator())
+                                                .start();
+                                    }
+                                }).start();
+                    }
+                    return true;
+                }
+                return dragged;
+            }
+        });
         String[][] items = {
                 {"▦", "Tiroir", "tiroir"},
                 {"▤", "Calendrier", "calendrier"},
@@ -1374,10 +1453,23 @@ public class MainActivity extends Activity {
             ImageView iv = new ImageView(this);
             loadThumbAsync(iv, thumbUri);
             iv.setScaleType(ImageView.ScaleType.CENTER_CROP);
+            iv.setScaleX(w.cropScale); iv.setScaleY(w.cropScale);
+            iv.setTranslationX(w.cropX); iv.setTranslationY(w.cropY);
+            iv.setOnLongClickListener(v -> { cropDialog(w); return true; });
             iv.setBackground(rounded(SURFACE2, 0, 16));
             iv.setClipToOutline(true);
             box.addView(iv, new FrameLayout.LayoutParams(
                     ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT));
+            if (heightDp >= 120) {
+            TextView pencil = text("✎", 15, TEXT, true);
+            pencil.setGravity(Gravity.CENTER);
+            pencil.setBackground(rounded(SURFACE, BORDER, 999));
+            pencil.setOnClickListener(v -> cropDialog(w));
+            FrameLayout.LayoutParams pencilLp = new FrameLayout.LayoutParams(dp(32), dp(32),
+                    Gravity.BOTTOM | Gravity.END);
+            pencilLp.setMargins(0, 0, dp(8), dp(8));
+            box.addView(pencil, pencilLp);
+            }
             box.setLayoutParams(new LinearLayout.LayoutParams(
                     ViewGroup.LayoutParams.MATCH_PARENT, dp(heightDp)));
             return box;
@@ -1386,6 +1478,58 @@ public class MainActivity extends Activity {
         art.setLayoutParams(new LinearLayout.LayoutParams(
                 ViewGroup.LayoutParams.MATCH_PARENT, dp(heightDp)));
         return art;
+    }
+
+    void cropDialog(Watch w) {
+        LinearLayout box = column();
+        box.addView(text("Recadrer la miniature", 18, TEXT, true));
+        box.addView(text("Glisse la photo pour la déplacer, curseur pour zoomer.", 13, TEXT2, false));
+        spacer(box, 10);
+        FrameLayout frame = new FrameLayout(this);
+        frame.setClipChildren(true);
+        ImageView iv = new ImageView(this);
+        loadThumbAsync(iv, w.photoUri);
+        iv.setScaleType(ImageView.ScaleType.CENTER_CROP);
+        final float[] scale = {w.cropScale};
+        final float[] tx = {w.cropX};
+        final float[] ty = {w.cropY};
+        Runnable apply = () -> { iv.setScaleX(scale[0]); iv.setScaleY(scale[0]);
+            iv.setTranslationX(tx[0]); iv.setTranslationY(ty[0]); };
+        apply.run();
+        frame.addView(iv, new FrameLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT, dp(220)));
+        frame.setOnTouchListener(new View.OnTouchListener() {
+            float lx, ly;
+            public boolean onTouch(View v, android.view.MotionEvent e) {
+                if (e.getAction() == android.view.MotionEvent.ACTION_DOWN) { lx = e.getX(); ly = e.getY(); }
+                if (e.getAction() == android.view.MotionEvent.ACTION_MOVE) {
+                    tx[0] += e.getX() - lx; ty[0] += e.getY() - ly;
+                    lx = e.getX(); ly = e.getY(); apply.run();
+                }
+                return true;
+            }
+        });
+        box.addView(frame, matchWrap());
+        android.widget.SeekBar zoom = new android.widget.SeekBar(this);
+        zoom.setMax(200);
+        zoom.setProgress((int) ((scale[0] - 1f) * 100));
+        zoom.setOnSeekBarChangeListener(new android.widget.SeekBar.OnSeekBarChangeListener() {
+            public void onProgressChanged(android.widget.SeekBar sb, int pr, boolean u) {
+                scale[0] = 1f + pr / 100f; apply.run();
+            }
+            public void onStartTrackingTouch(android.widget.SeekBar sb) { }
+            public void onStopTrackingTouch(android.widget.SeekBar sb) { }
+        });
+        box.addView(zoom, matchWrap());
+        new Dlg().setTitle("Recadrer").setView(box)
+                .setPositiveButton("Enregistrer", (d, i) -> {
+                    w.cropScale = scale[0]; w.cropX = tx[0]; w.cropY = ty[0];
+                    store.save(); show(screen);
+                })
+                .setNegativeButton("Réinitialiser", (d, i) -> {
+                    w.cropScale = 1f; w.cropX = 0f; w.cropY = 0f;
+                    store.save(); show(screen);
+                }).show();
     }
 
     Bitmap loadThumb(String uriString) {
@@ -1803,8 +1947,6 @@ public class MainActivity extends Activity {
         page.addView(title(box != null ? box.name : "Sans boîte"));
         page.addView(text(list.size() + " montre(s)", 13, TEXT2, false));
         spacer(page, 10);
-        page.addView(boxActionBar(box, boxId, !list.isEmpty()), matchWrap());
-        spacer(page, 12);
         if (list.isEmpty()) {
             LinearLayout empty = card(SURFACE, BORDER);
             empty.addView(text("Cette boîte est vide", 16, TEXT, true));
@@ -1816,6 +1958,9 @@ public class MainActivity extends Activity {
             page.addView(boxWatchRows(list), matchWrap());
             spacer(page, 6);
         }
+        spacer(page, 6);
+        page.addView(boxActionBar(box, boxId, !list.isEmpty()), matchWrap());
+        spacer(page, 12);
         return scroll(page);
     }
 
@@ -4512,6 +4657,63 @@ public class MainActivity extends Activity {
         return period;
     }
 
+    void shareStatsCard() {
+        Map<String, Double> per = new HashMap<>();
+        LocalDate now = LocalDate.now();
+        for (Map.Entry<String, WearDay> e : store.wear.entrySet()) {
+            LocalDate d; try { d = LocalDate.parse(e.getKey()); } catch (Exception ex) { continue; }
+            if (!inStatsPeriod(d, now)) continue;
+            for (WearEntry en : e.getValue().entries) {
+                Watch w = store.byId(en.watchId);
+                if (w != null && w.countsInWearStats())
+                    per.merge(w.id, e.getValue().shareOf(en), Double::sum);
+            }
+        }
+        List<Map.Entry<String, Double>> sorted = new ArrayList<>(per.entrySet());
+        sorted.sort((a, b) -> Double.compare(b.getValue(), a.getValue()));
+        double total = 0; for (double v : per.values()) total += v;
+        int W = 1080, H = 1350;
+        Bitmap bmp = Bitmap.createBitmap(W, H, Bitmap.Config.ARGB_8888);
+        Canvas c = new Canvas(bmp); Paint paint = new Paint(Paint.ANTI_ALIAS_FLAG);
+        paint.setColor(BG); c.drawRect(0, 0, W, H, paint);
+        paint.setColor(GOLD); paint.setTextSize(64); paint.setFakeBoldText(true);
+        c.drawText("TOP 3 ROTATION", 70, 130, paint);
+        int[] heights = {520, 400, 300};
+        for (int i = 0; i < Math.min(3, sorted.size()); i++) {
+            Watch w = store.byId(sorted.get(i).getKey());
+            int x = 70 + i * 330; int top = 1150 - heights[i];
+            Bitmap photo = w == null ? null : loadThumb(w.photoUri);
+            if (photo != null) c.drawBitmap(photo, null,
+                    new android.graphics.RectF(x, top - 300, x + 290, top - 10), paint);
+            paint.setColor(i == 0 ? GOLD : SURFACE2);
+            c.drawRoundRect(x, top, x + 290, 1150, 28, 28, paint);
+            paint.setColor(TEXT); paint.setTextSize(54);
+            int pct = total == 0 ? 0 : (int) Math.round(sorted.get(i).getValue() / total * 100);
+            c.drawText((i + 1) + " · " + pct + "%", x + 30, top + 80, paint);
+            paint.setTextSize(34);
+            c.drawText(w == null ? "" : w.title(), x + 30, top + 140, paint);
+        }
+        paint.setColor(TEXT2); paint.setTextSize(36); paint.setFakeBoldText(false);
+        c.drawText("Watch Drawer · Your collection, enhanced", 70, 1280, paint);
+        try {
+            android.content.ContentValues cv = new android.content.ContentValues();
+            cv.put(android.provider.MediaStore.Images.Media.DISPLAY_NAME,
+                    "watch-drawer-stats.png");
+            cv.put(android.provider.MediaStore.Images.Media.MIME_TYPE, "image/png");
+            android.net.Uri uri = getContentResolver().insert(
+                    android.provider.MediaStore.Images.Media.EXTERNAL_CONTENT_URI, cv);
+            if (uri != null) {
+                java.io.OutputStream out = getContentResolver().openOutputStream(uri);
+                bmp.compress(Bitmap.CompressFormat.PNG, 100, out); out.close();
+                Intent send = new Intent(Intent.ACTION_SEND);
+                send.setType("image/png");
+                send.putExtra(Intent.EXTRA_STREAM, uri);
+                send.addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION);
+                startActivity(Intent.createChooser(send, tr("Partager une carte stats")));
+            }
+        } catch (Exception ex) { toast("Partage impossible"); }
+    }
+
     private View buildStats() {
         LinearLayout page = column();
         tabHeader(page, "Stats", "Tes montres en chiffres");
@@ -4570,6 +4772,13 @@ public class MainActivity extends Activity {
         duelChip.setOnClickListener(v -> createDuel());
         shownRow.addView(duelChip, new LinearLayout.LayoutParams(0, dp(38), 0.6f));
         page.addView(shownRow, matchWrap());
+        spacer(page, 6);
+        TextView shareChip = text("Partager une carte stats", 13, GOLD, true);
+        shareChip.setGravity(Gravity.CENTER);
+        shareChip.setPadding(dp(12), dp(9), dp(12), dp(9));
+        shareChip.setBackground(rounded(SURFACE, GOLD, 999));
+        shareChip.setOnClickListener(v -> shareStatsCard());
+        page.addView(shareChip, matchWrap());
         spacer(page, 6); // écart chips -> première stat : 6 dp, aucun spacer caché (cartes insérées plus bas)
 
         Map<String, View> statCards = new java.util.LinkedHashMap<>();
@@ -6104,7 +6313,7 @@ public class MainActivity extends Activity {
         about.setClickable(true);
         about.setOnClickListener(v -> showAbout());
         about.addView(text("À propos", 16, TEXT, true));
-        about.addView(text("Watch Drawer 2.0.0 · Your collection, enhanced\n"
+        about.addView(text("Watch Drawer 2.0.7 · Your collection, enhanced\n"
                 + "Toucher pour rejouer l’animation et lire le manifesto.",
                 13, TEXT2, false));
         page.addView(about, matchWrap());

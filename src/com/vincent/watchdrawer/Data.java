@@ -50,6 +50,7 @@ final class Watch {
     String serial = "";
     String notes = "";
     String photoUri = "";                // référence galerie, jamais copiée
+    float cropScale = 1f; float cropX = 0f; float cropY = 0f;
     String docUri = "";                  // facture / bon de prêt référencé
     String docName = "";
     final List<String> tags = new ArrayList<>(); // tags permanents, sans #
@@ -86,7 +87,7 @@ final class Watch {
         o.put("seller", seller); o.put("saleDate", saleDate); o.put("salePrice", salePrice); o.put("buyer", buyer); o.put("serial", serial); o.put("notes", notes);
         o.put("returnDate", returnDate); o.put("warrantyEnd", warrantyEnd);
         o.put("serviceDate", serviceDate);
-        o.put("photoUri", photoUri); o.put("docUri", docUri); o.put("docName", docName);
+        o.put("photoUri", photoUri); o.put("cropScale", cropScale); o.put("cropX", cropX); o.put("cropY", cropY); o.put("docUri", docUri); o.put("docName", docName);
         JSONArray tg = new JSONArray(); for (String t : tags) tg.put(t); o.put("tags", tg);
         JSONArray wt = new JSONArray(); for (String t : watchTypes) wt.put(t); o.put("watchTypes", wt);
         JSONArray na = new JSONArray(); for (String t : nationalities) na.put(t); o.put("nationalities", na);
@@ -114,7 +115,7 @@ final class Watch {
         w.warrantyEnd = o.optString("warrantyEnd");
         w.serviceDate = o.optString("serviceDate");
         w.notes = o.optString("notes");
-        w.photoUri = o.optString("photoUri");
+        w.photoUri = o.optString("photoUri"); w.cropScale = (float) o.optDouble("cropScale", 1); w.cropX = (float) o.optDouble("cropX", 0); w.cropY = (float) o.optDouble("cropY", 0);
         w.docUri = o.optString("docUri"); w.docName = o.optString("docName");
         JSONArray tg = o.optJSONArray("tags");
         if (tg != null) for (int i = 0; i < tg.length(); i++) {
@@ -146,6 +147,7 @@ final class Watch {
 final class WearEntry {
     String watchId = "";
     String photoUri = "";   // photo du jour référencée, jamais copiée
+    float cropScale = 1f; float cropX = 0f; float cropY = 0f;
     int share = 0;          // proportion de la journée en % (pas de 5), 0 = parts égales
     final List<String> tags = new ArrayList<>(); // tags du jour, repris de la montre puis ajustables
     WearEntry() { }
@@ -549,7 +551,7 @@ final class Store {
             for (WearEntry en : e.getValue().entries) {
                 JSONObject eo = new JSONObject();
                 eo.put("watchId", en.watchId);
-                eo.put("photoUri", en.photoUri);
+                eo.put("photoUri", en.photoUri); eo.put("cropScale", en.cropScale); eo.put("cropX", en.cropX); eo.put("cropY", en.cropY);
                 eo.put("share", en.share);
                 JSONArray etg = new JSONArray(); for (String t : en.tags) etg.put(t);
                 eo.put("tags", etg);
@@ -715,7 +717,7 @@ final class Store {
                             JSONObject eo = entries.optJSONObject(j);
                             if (eo == null) continue;
                             WearEntry en = new WearEntry(eo.optString("watchId"));
-                            en.photoUri = eo.optString("photoUri");
+                            en.photoUri = eo.optString("photoUri"); en.cropScale = (float) eo.optDouble("cropScale", 1); en.cropX = (float) eo.optDouble("cropX", 0); en.cropY = (float) eo.optDouble("cropY", 0);
                             en.share = eo.optInt("share", 0);
                             JSONArray etg = eo.optJSONArray("tags");
                             if (etg != null) {
