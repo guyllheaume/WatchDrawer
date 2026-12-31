@@ -8,7 +8,7 @@ import android.view.View;
 
 /** Icônes du menu bas dessinées au trait, toutes à la même taille optique. */
 final class NavIconView extends View {
-    static final int DRAWER = 0, CALENDAR = 1, STATS = 2, SETTINGS = 3, PRECISION = 4;
+    static final int DRAWER = 0, CALENDAR = 1, STATS = 2, SETTINGS = 3, PRECISION = 4, CAMERA = 5, TRASH = 6;
 
     private final int kind;
     private final Paint paint = new Paint(Paint.ANTI_ALIAS_FLAG);
@@ -71,6 +71,26 @@ final class NavIconView extends View {
                 paint.setStyle(Paint.Style.FILL);
                 c.drawCircle(cx, cy, r * 0.12f, paint);
                 paint.setStyle(Paint.Style.STROKE);
+                break;
+            }
+            case CAMERA: {
+                RectF body = new RectF(cx - r, cy - r * 0.62f, cx + r, cy + r * 0.78f);
+                c.drawRoundRect(body, r * 0.24f, r * 0.24f, paint);
+                c.drawLine(cx - r * 0.34f, body.top, cx - r * 0.18f, body.top - r * 0.3f, paint);
+                c.drawLine(cx - r * 0.18f, body.top - r * 0.3f, cx + r * 0.18f, body.top - r * 0.3f, paint);
+                c.drawLine(cx + r * 0.18f, body.top - r * 0.3f, cx + r * 0.34f, body.top, paint);
+                c.drawCircle(cx, cy + r * 0.08f, r * 0.34f, paint);
+                break;
+            }
+            case TRASH: {
+                c.drawLine(cx - r * 0.85f, cy - r * 0.62f, cx + r * 0.85f, cy - r * 0.62f, paint);
+                c.drawLine(cx - r * 0.3f, cy - r * 0.62f, cx - r * 0.18f, cy - r * 0.92f, paint);
+                c.drawLine(cx - r * 0.18f, cy - r * 0.92f, cx + r * 0.18f, cy - r * 0.92f, paint);
+                c.drawLine(cx + r * 0.18f, cy - r * 0.92f, cx + r * 0.3f, cy - r * 0.62f, paint);
+                c.drawLine(cx - r * 0.62f, cy - r * 0.62f, cx - r * 0.48f, cy + r * 0.92f, paint);
+                c.drawLine(cx + r * 0.62f, cy - r * 0.62f, cx + r * 0.48f, cy + r * 0.92f, paint);
+                c.drawLine(cx - r * 0.48f, cy + r * 0.92f, cx + r * 0.48f, cy + r * 0.92f, paint);
+                c.drawLine(cx, cy - r * 0.28f, cx, cy + r * 0.58f, paint);
                 break;
             }
             default: { // SETTINGS : engrenage simplifié, anneau + rayons + centre

@@ -55,7 +55,7 @@ import java.util.Locale;
 import java.util.Map;
 
 /**
- * Watch Drawer 1.8.5 — tiroir, fiche, calendrier, stats.
+ * Watch Drawer 2.0.0 — tiroir, fiche, calendrier, stats.
  * UI 100 % programmatique, aucune dépendance, données 100 % locales.
  * Photos et documents référencés (URI persistante), jamais copiés.
  */
@@ -796,7 +796,7 @@ public class MainActivity extends Activity {
     }
 
     /** Landing animée : montre qui sort du tiroir, titre et tagline qui
-     *  s'écrivent, ~1,3 s, tap pour passer. Rejouée depuis À propos. */
+     *  s'écrivent, ~1,7 s, tap pour passer. Rejouée depuis À propos. */
     private void showSplash() { showLanding(null); }
 
     private void showLanding(Runnable onDone) {
@@ -901,13 +901,13 @@ public class MainActivity extends Activity {
             splash.setOnClickListener(v -> finish.run());
             android.animation.ValueAnimator anim =
                     android.animation.ValueAnimator.ofFloat(0f, 1f);
-            anim.setDuration(1300);
+            anim.setDuration(1700);
             anim.addUpdateListener(a -> {
                 prog[0] = (float) a.getAnimatedValue();
                 logo.invalidate();
-                float tp = Math.max(0f, Math.min(1f, (prog[0] - 0.25f) / 0.4f));
+                float tp = Math.max(0f, Math.min(1f, (prog[0] - 0.30f) / 0.45f));
                 name.setText(title.substring(0, Math.round(title.length() * tp)));
-                float gp = Math.max(0f, Math.min(1f, (prog[0] - 0.55f) / 0.4f));
+                float gp = Math.max(0f, Math.min(1f, (prog[0] - 0.62f) / 0.36f));
                 tagline.setText(tag.substring(0, Math.round(tag.length() * gp)));
                 line.setScaleX(Math.max(0.01f, gp));
             });
@@ -926,7 +926,7 @@ public class MainActivity extends Activity {
     private void showAbout() {
         showLanding(() -> {
             LinearLayout body = column();
-            body.addView(text("Watch Drawer 1.8.5", 17, TEXT, true));
+            body.addView(text("Watch Drawer 2.0.0", 17, TEXT, true));
             spacer(body, 6);
             body.addView(text("Créateur : Vincent, passionné d’horlogerie, non-développeur. "
                     + "Application codée par une IA exécutant sa vision, testée version "
@@ -1032,10 +1032,9 @@ public class MainActivity extends Activity {
             } else if (ev.getAction() == MotionEvent.ACTION_MOVE) {
                 float dx = ev.getX() - touchDownX;
                 float dy = ev.getY() - touchDownY;
-                if (Math.abs(dx) > dp(14) && Math.abs(dx) > Math.abs(dy) * 1.6f
-                        && content.getChildCount() > 0) {
-                    content.getChildAt(0).setTranslationX(dx * 0.32f);
-                }
+                // Pas de déplacement pendant le glisser : la page ne doit
+                // pas paraître plus large que l'écran, seule l'animation
+                // d'entrée du nouveau mois joue, en un seul temps.
             } else if (ev.getAction() == MotionEvent.ACTION_UP
                     || ev.getAction() == MotionEvent.ACTION_CANCEL) {
                 float dx = ev.getX() - touchDownX;
@@ -1045,10 +1044,7 @@ public class MainActivity extends Activity {
                     shiftCalendar(dx < 0 ? 1 : -1);
                     return true;   // consomme : pas de clic sur le jour en dessous
                 }
-                if (content.getChildCount() > 0) {
-                    content.getChildAt(0).animate().translationX(0)
-                            .setDuration(180).start();
-                }
+
             }
         }
         return super.dispatchTouchEvent(ev);
@@ -1067,10 +1063,12 @@ public class MainActivity extends Activity {
 
     // ---------- Navigation ----------
 
-    private int pendingCalAnim = 0;   // -1/1 glisser calendrier, 2 fondu, 0 aucun
+    private int pendingCalAnim = 0;
+    private String screenBeforeSettings = "tiroir";   // -1/1 glisser calendrier, 2 fondu, 0 aucun
 
     private void show(String target) {
         syncWidgetToday();
+        String prevScreen = screen;
         boolean tabChange = !target.equals(screen);
         preserveScroll = !tabChange;
         if (currentScroll != null) scrollPositions.put(screen, currentScroll.getScrollY());
@@ -1097,12 +1095,30 @@ public class MainActivity extends Activity {
             int dir = pendingCalAnim;
             pendingCalAnim = 0;
             v.setAlpha(0f);
-            v.setTranslationX(dir == 2 ? 0 : dir * dp(46));
-            v.animate().alpha(1f).translationX(0).setDuration(240).start();
+            v.setTranslationX(dir == 2 ? 0 : dir * dp(64));
+            v.animate().alpha(1f).translationX(0).setDuration(300)
+                    .setInterpolator(new android.view.animation.DecelerateInterpolator()).start();
         } else if (tabChange) {
-            v.setAlpha(0.35f);
-            v.setTranslationY(dp(6));
-            v.animate().alpha(1f).translationY(0).setDuration(120).start();
+            boolean detail = target.equals("fiche") || target.equals("boite")
+                    || target.equals("jour") || target.equals("precisionDetail")
+                    || target.equals("edition") || target.equals("reglages");
+            java.util.List<String> tabs = java.util.Arrays.asList(
+                    "tiroir", "calendrier", "stats", "precision");
+            int from = tabs.indexOf(prevScreen), to = tabs.indexOf(target);
+            v.setAlpha(0f);
+            if (detail) {
+                v.setTranslationY(dp(72));
+                v.animate().alpha(1f).translationY(0).setDuration(300)
+                        .setInterpolator(new android.view.animation.DecelerateInterpolator()).start();
+            } else if (from >= 0 && to >= 0 && from != to) {
+                v.setTranslationX((to > from ? 1 : -1) * dp(48));
+                v.animate().alpha(1f).translationX(0).setDuration(300)
+                        .setInterpolator(new android.view.animation.DecelerateInterpolator()).start();
+            } else {
+                v.setTranslationY(dp(24));
+                v.animate().alpha(1f).translationY(0).setDuration(300)
+                        .setInterpolator(new android.view.animation.DecelerateInterpolator()).start();
+            }
         }
     }
 
@@ -1152,7 +1168,19 @@ public class MainActivity extends Activity {
         FrameLayout.LayoutParams iconLp = new FrameLayout.LayoutParams(dp(22), dp(22));
         iconLp.gravity = Gravity.CENTER;
         gear.addView(gearIcon, iconLp);
-        gear.setOnClickListener(v -> show("reglages"));
+        gear.setOnClickListener(v -> {
+            if (screen.equals("reglages")) {
+                if (content.getChildCount() > 0) {
+                    View cur = content.getChildAt(0);
+                    cur.animate().alpha(0f).translationY(dp(72)).setDuration(300)
+                            .setInterpolator(new android.view.animation.AccelerateInterpolator())
+                            .withEndAction(() -> show(screenBeforeSettings)).start();
+                } else show(screenBeforeSettings);
+            } else {
+                screenBeforeSettings = screen;
+                show("reglages");
+            }
+        });
         FrameLayout.LayoutParams gearLp = new FrameLayout.LayoutParams(dp(40), dp(40),
                 Gravity.TOP | Gravity.END);
         gearLp.setMargins(0, insetTop + dp(8), dp(14), 0);
@@ -1294,8 +1322,17 @@ public class MainActivity extends Activity {
             inline.getLocationOnScreen(loc);
             int[] rootLoc = new int[2];
             wrap.getLocationOnScreen(rootLoc);
-            sticky.setVisibility(loc[1] - rootLoc[1] < insetTop + dp(8)
-                    ? View.VISIBLE : View.GONE);
+            int dist = loc[1] - rootLoc[1] - (insetTop + dp(8));
+            float zone = Math.max(dp(90), wrap.getHeight() * 0.15f);
+            float prog = Math.max(0f, Math.min(1f, 1f - dist / zone));
+            inline.setPivotX(0f);
+            float ratio = inline.getWidth() > 0 ? (float) (inline.getWidth() - dp(52)) / inline.getWidth() : 0.86f;
+            inline.setScaleX(1f - (1f - ratio) * prog);
+            boolean showSticky = dist < 0;
+            sticky.setPivotX(0f);
+            sticky.setScaleX(1f);
+            sticky.setVisibility(showSticky ? View.VISIBLE : View.GONE);
+            inline.setVisibility(showSticky ? View.INVISIBLE : View.VISIBLE);
         };
         sv.getViewTreeObserver().addOnScrollChangedListener(update::run);
         wrap.post(update);
@@ -1690,6 +1727,69 @@ public class MainActivity extends Activity {
                 }).show();
     }
 
+    private LinearLayout boxActionBar(WatchBox box, String boxId, boolean hasWatches) {
+        LinearLayout bar = new LinearLayout(this);
+        bar.setOrientation(LinearLayout.HORIZONTAL);
+        bar.setBackground(rounded(SURFACE, BORDER, 999));
+        bar.setPadding(dp(6), dp(6), dp(6), dp(6));
+        bar.setElevation(dp(6));
+        String[][] actions = {{"＋−", "Watches"}, {"✎", "Rename"},
+                {"", "Family"}, {"", "Delete"}};
+        for (String[] a : actions) {
+            String label = a[1];
+            if (box == null && !label.equals("Watches")) continue;
+            LinearLayout item = column();
+            item.setGravity(Gravity.CENTER);
+            boolean danger = label.equals("Delete");
+            if (label.equals("Family") || label.equals("Delete")) {
+                NavIconView flat = new NavIconView(this,
+                        label.equals("Family") ? NavIconView.CAMERA : NavIconView.TRASH,
+                        danger ? 0xFFD92D20 : GOLD, Math.max(2f, dp(2)));
+                item.addView(flat, new LinearLayout.LayoutParams(dp(24), dp(24)));
+            } else {
+                TextView icon = text(a[0], 17, GOLD, true);
+                icon.setGravity(Gravity.CENTER);
+                item.addView(icon);
+            }
+            TextView lab = text(label, 10.5f, danger ? 0xFFD92D20 : TEXT, danger);
+            lab.setGravity(Gravity.CENTER);
+            item.addView(lab);
+            item.setOnClickListener(v -> {
+                switch (label) {
+                    case "Watches": manageBoxWatches(boxId); break;
+                    case "Rename": {
+                        EditText input = new EditText(this);
+                        input.setText(box.name); input.setTextColor(TEXT);
+                        new Dlg().setTitle("Renommer la boîte").setView(input)
+                                .setNegativeButton("Annuler", null)
+                                .setPositiveButton("Enregistrer", (d, which) -> {
+                                    String name = input.getText().toString().trim();
+                                    if (!name.isEmpty()) { box.name = name; store.save(); show("boite"); }
+                                }).show();
+                        break;
+                    }
+                    case "Family":
+                        if (hasWatches) createFamilyPhoto(boxId);
+                        else toast("Cette boîte est vide");
+                        break;
+                    default:
+                        new Dlg().setTitle("Supprimer " + box.name + " ?")
+                                .setMessage("Ses montres passeront en Sans boîte. L’historique de porté et de boîtes est conservé.")
+                                .setNegativeButton("Annuler", null)
+                                .setPositiveButton("Supprimer", (d, which) -> {
+                                    store.removeBox(box.id); store.save();
+                                    selectedBoxId = ""; density = 5; saveAppearance();
+                                    show("tiroir");
+                                }).show();
+                        break;
+                }
+            });
+            bar.addView(item, new LinearLayout.LayoutParams(0,
+                    ViewGroup.LayoutParams.WRAP_CONTENT, 1f));
+        }
+        return bar;
+    }
+
     private View buildBox() {
         WatchBox box = store.boxById(selectedBoxId);
         String boxId = box != null ? box.id : "";
@@ -1702,6 +1802,8 @@ public class MainActivity extends Activity {
         page.addView(kicker("Boîte"));
         page.addView(title(box != null ? box.name : "Sans boîte"));
         page.addView(text(list.size() + " montre(s)", 13, TEXT2, false));
+        spacer(page, 10);
+        page.addView(boxActionBar(box, boxId, !list.isEmpty()), matchWrap());
         spacer(page, 12);
         if (list.isEmpty()) {
             LinearLayout empty = card(SURFACE, BORDER);
@@ -1713,49 +1815,6 @@ public class MainActivity extends Activity {
         } else {
             page.addView(boxWatchRows(list), matchWrap());
             spacer(page, 6);
-            Button family = button("Créer la photo de famille", true);
-            family.setOnClickListener(v -> createFamilyPhoto(boxId));
-            page.addView(family, matchWrap());
-            spacer(page, 10);
-        }
-        Button manage = button("Ajouter / retirer des montres", false);
-        manage.setOnClickListener(v -> manageBoxWatches(boxId));
-        page.addView(manage, matchWrap());
-        spacer(page, 8);
-        if (box != null) {
-            Button rename = button("Renommer la boîte", false);
-            rename.setOnClickListener(v -> {
-                EditText input = new EditText(this);
-                input.setText(box.name);
-                input.setTextColor(TEXT);
-                new Dlg().setTitle("Renommer la boîte").setView(input)
-                        .setNegativeButton("Annuler", null)
-                        .setPositiveButton("Enregistrer", (d, which) -> {
-                            String name = input.getText().toString().trim();
-                            if (!name.isEmpty()) {
-                                box.name = name;
-                                store.save();
-                                show("boite");
-                            }
-                        }).show();
-            });
-            page.addView(rename, matchWrap());
-            spacer(page, 8);
-            Button delete = button("Supprimer la boîte", false);
-            delete.setTextColor(effectiveLight() ? 0xFFB3261E : 0xFFE88A7A);
-            delete.setOnClickListener(v -> new Dlg()
-                    .setTitle("Supprimer " + box.name + " ?")
-                    .setMessage("Ses montres passeront en Sans boîte. L’historique de porté et de boîtes est conservé.")
-                    .setNegativeButton("Annuler", null)
-                    .setPositiveButton("Supprimer", (d, which) -> {
-                        store.removeBox(box.id);
-                        store.save();
-                        selectedBoxId = "";
-                        density = 5;
-                        saveAppearance();
-                        show("tiroir");
-                    }).show());
-            page.addView(delete, matchWrap());
         }
         return scroll(page);
     }
@@ -2401,7 +2460,7 @@ public class MainActivity extends Activity {
     // ---------- Écran Fiche montre ----------
 
 
-    private void accordion(LinearLayout page, String title, String summary,
+    private LinearLayout accordion(LinearLayout page, String title, String summary,
                            boolean open, View content) {
         LinearLayout box = card(SURFACE, BORDER);
         TextView head = text(tr(title) + (open ? "  ▾" : "  ▸")
@@ -2418,6 +2477,7 @@ public class MainActivity extends Activity {
         });
         page.addView(box, matchWrap());
         spacer(page, 10);
+        return box;
     }
 
     private LinearLayout ficheActionBar(Watch w) {
@@ -2456,6 +2516,127 @@ public class MainActivity extends Activity {
         return bar;
     }
 
+
+    private View watchSchema(Watch w, int mode) {
+        View v = new View(this) {
+            @Override protected void onDraw(Canvas c) {
+                super.onDraw(c);
+                Paint paint = new Paint(Paint.ANTI_ALIAS_FLAG);
+                float cx = getWidth() / 2f, cy = getHeight() / 2f;
+                paint.setStyle(Paint.Style.STROKE); paint.setStrokeWidth(dp(2));
+                paint.setColor(TEXT2);
+                if (mode == 2) { // carte garantie format carte de crédit
+                    float cw = getWidth() * 0.92f, ch = cw * 0.63f;
+                    android.graphics.RectF card = new android.graphics.RectF(
+                            cx - cw / 2, cy - ch / 2, cx + cw / 2, cy + ch / 2);
+                    paint.setStyle(Paint.Style.FILL); paint.setColor(0xFF1D140E);
+                    c.drawRoundRect(card, dp(18), dp(18), paint);
+                    paint.setStyle(Paint.Style.STROKE); paint.setColor(GOLD);
+                    c.drawRoundRect(card, dp(18), dp(18), paint);
+                    paint.setStyle(Paint.Style.FILL); paint.setColor(0xFFF3E9D2);
+                    paint.setTextSize(dp(17)); paint.setFakeBoldText(true);
+                    c.drawText("WATCH DRAWER", card.left + dp(20), card.top + dp(34), paint);
+                    paint.setColor(GOLD); paint.setTextSize(dp(13));
+                    c.drawText("GARANTIE", card.right - dp(92), card.top + dp(34), paint);
+                    paint.setFakeBoldText(false); paint.setTextSize(dp(14));
+                    String[][] rows = {{"Référence", w.reference.isEmpty() ? "—" : w.reference},
+                            {"Achat", orDash(w.purchaseDate)},
+                            {"Garantie", orDash(w.warrantyEnd)},
+                            {"Série", w.serial.isEmpty() ? "—" : "••••••"}};
+                    for (int i = 0; i < rows.length; i++) {
+                        float y = card.top + dp(72) + i * dp(30);
+                        paint.setColor(0xFFC8BEAF);
+                        c.drawText(tr(rows[i][0]), card.left + dp(20), y, paint);
+                        paint.setColor(0xFFF3E9D2); paint.setFakeBoldText(true);
+                        float tw = paint.measureText(rows[i][1]);
+                        c.drawText(rows[i][1], card.right - dp(20) - tw, y, paint);
+                        paint.setFakeBoldText(false);
+                    }
+                    return;
+                }
+                float r = Math.min(getWidth(), getHeight()) * 0.34f;
+                if (mode == 0) { // face technique
+                    for (int sgn = -1; sgn <= 1; sgn += 2) {
+                        android.graphics.Path strap = new android.graphics.Path();
+                        strap.moveTo(cx - r * 0.42f, cy + sgn * r * 0.92f);
+                        strap.lineTo(cx + r * 0.42f, cy + sgn * r * 0.92f);
+                        strap.lineTo(cx + r * 0.34f, cy + sgn * r * 1.55f);
+                        strap.lineTo(cx - r * 0.34f, cy + sgn * r * 1.55f);
+                        strap.close(); c.drawPath(strap, paint);
+                    }
+                    for (float rr : new float[]{r, r * 0.94f, r * 0.86f, r * 0.78f})
+                        c.drawCircle(cx, cy, rr, paint);
+                    paint.setStyle(Paint.Style.FILL); paint.setColor(GOLD);
+                    c.drawRoundRect(new android.graphics.RectF(cx + r, cy - dp(10),
+                            cx + r + dp(16), cy + dp(10)), dp(4), dp(4), paint);
+                    paint.setColor(TEXT);
+                    for (int i = 0; i < 12; i++) {
+                        double a = i * Math.PI / 6;
+                        paint.setStrokeWidth(dp(i % 3 == 0 ? 4 : 3));
+                        paint.setStyle(Paint.Style.STROKE); paint.setColor(TEXT);
+                        c.drawLine(cx + (float) Math.sin(a) * r * 0.62f,
+                                cy - (float) Math.cos(a) * r * 0.62f,
+                                cx + (float) Math.sin(a) * r * 0.74f,
+                                cy - (float) Math.cos(a) * r * 0.74f, paint);
+                    }
+                    paint.setStrokeWidth(dp(5));
+                    c.drawLine(cx, cy, cx - r * 0.36f, cy - r * 0.44f, paint);
+                    c.drawLine(cx, cy, cx + r * 0.52f, cy - r * 0.26f, paint);
+                    paint.setStyle(Paint.Style.FILL); paint.setColor(GOLD);
+                    c.drawCircle(cx, cy, dp(5), paint);
+                    paint.setColor(TEXT); paint.setTextSize(dp(14)); paint.setFakeBoldText(true);
+                    String dim = "Ø " + mm(w.diameter) + " · " + mm(w.lugToLug)
+                            + " · " + mm(w.lugWidth) + " · " + mm(w.thickness);
+                    c.drawText(dim, cx - paint.measureText(dim) / 2, getHeight() - dp(10), paint);
+                } else { // dos mouvement adapté
+                    c.drawCircle(cx, cy, r, paint);
+                    c.drawCircle(cx, cy, r * 0.88f, paint);
+                    boolean quartz = w.movementType.equals("Quartz")
+                            || w.movementType.equals("Solaire");
+                    paint.setColor(GOLD);
+                    if (quartz) {
+                        c.drawRoundRect(new android.graphics.RectF(cx - r * 0.55f, cy - r * 0.38f,
+                                cx + r * 0.55f, cy + r * 0.38f), dp(10), dp(10), paint);
+                        c.drawCircle(cx + r * 0.32f, cy - r * 0.12f, r * 0.18f, paint);
+                        paint.setStyle(Paint.Style.FILL); paint.setTextSize(dp(18));
+                        paint.setFakeBoldText(true);
+                        c.drawText(w.movementType.equals("Solaire") ? "SOLAR" : "QUARTZ",
+                                cx - r * 0.48f, cy + r * 0.12f, paint);
+                    } else {
+                        float[][] gears = {{-0.34f, -0.24f, 0.34f}, {0.38f, 0.05f, 0.26f},
+                                {-0.05f, 0.48f, 0.38f}};
+                        for (float[] g : gears) {
+                            float gx = cx + g[0] * r, gy = cy + g[1] * r, gr = g[2] * r;
+                            c.drawCircle(gx, gy, gr, paint);
+                            for (int i = 0; i < 8; i++) {
+                                double a = i * Math.PI / 4;
+                                c.drawLine(gx + (float) Math.cos(a) * gr,
+                                        gy + (float) Math.sin(a) * gr,
+                                        gx + (float) Math.cos(a) * (gr + dp(5)),
+                                        gy + (float) Math.sin(a) * (gr + dp(5)), paint);
+                            }
+                        }
+                        if (w.movementType.equals("Automatique")) {
+                            paint.setColor(TEXT); paint.setStrokeWidth(dp(10));
+                            c.drawArc(new android.graphics.RectF(cx - r * 0.68f, cy - r * 0.68f,
+                                    cx + r * 0.68f, cy + r * 0.68f), 190, 160, false, paint);
+                        }
+                    }
+                    paint.setStyle(Paint.Style.FILL); paint.setColor(TEXT);
+                    paint.setTextSize(dp(14)); paint.setFakeBoldText(true);
+                    String mv = tr(w.movementType)
+                            + (w.calibre.isEmpty() ? "" : " · " + w.calibre)
+                            + " · " + powerReserveLabel(w);
+                    c.drawText(mv, cx - paint.measureText(mv) / 2, getHeight() - dp(10), paint);
+                }
+            }
+        };
+        v.setLayoutParams(new LinearLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT, dp(mode == 2 ? 250 : 330)));
+        v.setOnClickListener(x -> { editing = copyOf(w); show("edition"); });
+        return v;
+    }
+
     private View buildFiche() {
         Watch w = store.byId(selectedWatchId);
         if (w == null) return buildDrawer();
@@ -2474,7 +2655,35 @@ public class MainActivity extends Activity {
         LinearLayout actionBar = ficheActionBar(w);
         page.addView(actionBar, matchWrap());
         spacer(page, 12);
-
+        java.util.Map<String, View> sectionAnchors = new java.util.HashMap<>();
+        String[] shortcutLabels = {"Identité", "Dimensions", "Mouvement", "Porté",
+                "Dates importantes", "Photos du jour", "Achat / vente", "Tags et notes"};
+        for (int i = 0; i < shortcutLabels.length; i += 2) {
+            LinearLayout row = new LinearLayout(this);
+            row.setOrientation(LinearLayout.HORIZONTAL);
+            for (int j = i; j < Math.min(i + 2, shortcutLabels.length); j++) {
+                String lab = shortcutLabels[j];
+                TextView chip = text(lab, 13, TEXT, true);
+                chip.setGravity(Gravity.CENTER);
+                chip.setPadding(dp(8), dp(10), dp(8), dp(10));
+                chip.setBackground(rounded(SURFACE, BORDER, 999));
+                chip.setOnClickListener(v -> {
+                    View target = sectionAnchors.get(lab);
+                    if (target != null && currentScroll != null) {
+                        int[] loc = new int[2]; target.getLocationOnScreen(loc);
+                        int[] rootLoc = new int[2]; currentScroll.getLocationOnScreen(rootLoc);
+                        int y = currentScroll.getScrollY() + loc[1] - rootLoc[1] - dp(90);
+                        currentScroll.smoothScrollTo(0, Math.max(0, y));
+                    }
+                });
+                LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(0,
+                        ViewGroup.LayoutParams.WRAP_CONTENT, 1f);
+                lp.setMargins(j == i ? 0 : dp(4), 0, j == i ? dp(4) : 0, dp(8));
+                row.addView(chip, lp);
+            }
+            page.addView(row, matchWrap());
+        }
+        spacer(page, 4);
         // Specs en grille 2 colonnes
         String[][] specs = {
                 {w.diameter.contains("x") || w.diameter.contains("X") ? "Dimensions" : "Diamètre", mm(w.diameter)},
@@ -2500,7 +2709,9 @@ public class MainActivity extends Activity {
             LinearLayout row = new LinearLayout(this);
             row.setOrientation(LinearLayout.HORIZONTAL);
             for (int j = i; j < Math.min(i + 2, specs.length); j++) {
-                LinearLayout cell = card(SURFACE, BORDER);
+                LinearLayout cell = column();
+                cell.setBackground(rounded(SURFACE, BORDER, 999));
+                cell.setPadding(dp(16), dp(10), dp(16), dp(10));
                 cell.addView(text(tr(specs[j][0]).toUpperCase(loc()), 10, GOLD, true));
                 cell.addView(text(specs[j][1], 15, TEXT, true));
                 final String key = specKeys[j];
@@ -2520,9 +2731,9 @@ public class MainActivity extends Activity {
             else if (i < 10) movementBox.addView(row, matchWrap());
             else identityBox.addView(row, matchWrap());
         }
-        accordion(page, "Identité", w.reference.isEmpty() ? w.status : "Réf. " + w.reference, true, identityBox);
-        accordion(page, "Dimensions", mm(w.diameter), false, dimensionsBox);
-        accordion(page, "Mouvement", w.movementType, false, movementBox);
+        sectionAnchors.put("Identité", accordion(page, "Identité", w.reference.isEmpty() ? w.status : "Réf. " + w.reference, true, identityBox));
+        sectionAnchors.put("Dimensions", accordion(page, "Dimensions", mm(w.diameter), false, dimensionsBox));
+        sectionAnchors.put("Mouvement", accordion(page, "Mouvement", w.movementType, false, movementBox));
 
         // Porté : semaine, mois, année, total, coût par porté
         LocalDate now = LocalDate.now();
@@ -2548,7 +2759,7 @@ public class MainActivity extends Activity {
             worn.addView(text("Coût par porté : dès le premier porté renseigné.",
                     13, TEXT2, false));
         }
-        accordion(page, "Porté", "", false, worn);
+        sectionAnchors.put("Porté", accordion(page, "Porté", "", false, worn));
 
         // Dates importantes à venir
         LinearLayout dates = card(SURFACE, BORDER);
@@ -2566,7 +2777,7 @@ public class MainActivity extends Activity {
                         soon ? GOLD : TEXT2, soon));
             }
         }
-        accordion(page, "Dates importantes", "", false, dates);
+        sectionAnchors.put("Dates importantes", accordion(page, "Dates importantes", "", false, dates));
 
         // Galerie : photos du jour de cette montre uniquement
         List<Map.Entry<LocalDate, String>> gallery = new ArrayList<>();
@@ -2619,7 +2830,7 @@ public class MainActivity extends Activity {
                 gal.addView(row, matchWrap());
             }
         }
-        accordion(page, "Photos du jour", "", false, gal);
+        sectionAnchors.put("Photos du jour", accordion(page, "Photos du jour", "", false, gal));
 
         // Achat & papiers
         LinearLayout papers = card(SURFACE, BORDER);
@@ -2649,7 +2860,7 @@ public class MainActivity extends Activity {
                 ? "Lier facture / document (sans copie)" : "Remplacer le document lié", false);
         linkDoc.setOnClickListener(v -> pickWatchDoc(w.id));
         papers.addView(linkDoc, matchWrap());
-        accordion(page, "Achat / vente", w.saleDate.isEmpty() ? "" : "vendue " + w.saleDate, false, papers);
+        sectionAnchors.put("Achat / vente", accordion(page, "Achat / vente", w.saleDate.isEmpty() ? "" : "vendue " + w.saleDate, false, papers));
 
         if (!w.notes.isEmpty()) {
             LinearLayout notes = card(SURFACE, BORDER);
@@ -2667,7 +2878,7 @@ public class MainActivity extends Activity {
         tagsSection.addView(text("Boîte : "
                 + (w.boxId.isEmpty() ? "Sans boîte" : store.boxName(w.boxId))
                 + " · Précision : " + accuracySummary(w), 12.5f, TEXT2, false));
-        accordion(page, "Tags et notes", w.tags.isEmpty() ? "" : tagsLabel(w.tags), false, tagsSection);
+        sectionAnchors.put("Tags et notes", accordion(page, "Tags et notes", w.tags.isEmpty() ? "" : tagsLabel(w.tags), false, tagsSection));
 
         ScrollView sv = scroll(page);
         FrameLayout wrap = new FrameLayout(this);
@@ -2685,8 +2896,16 @@ public class MainActivity extends Activity {
             actionBar.getLocationOnScreen(loc);
             int[] rootLoc = new int[2];
             wrap.getLocationOnScreen(rootLoc);
-            sticky.setVisibility(loc[1] - rootLoc[1] < insetTop + dp(8)
-                    ? View.VISIBLE : View.GONE);
+            int dist = loc[1] - rootLoc[1] - (insetTop + dp(8));
+            float zone = Math.max(dp(90), wrap.getHeight() * 0.15f);
+            float prog = Math.max(0f, Math.min(1f, 1f - dist / zone));
+            actionBar.setPivotX(0f);
+            float ratio = actionBar.getWidth() > 0 ? (float) (actionBar.getWidth() - dp(52)) / actionBar.getWidth() : 0.86f;
+            actionBar.setScaleX(1f - (1f - ratio) * prog);
+            sticky.setPivotX(0f);
+            sticky.setScaleX(1f);
+            sticky.setVisibility(dist < 0 ? View.VISIBLE : View.GONE);
+            actionBar.setVisibility(dist < 0 ? View.INVISIBLE : View.VISIBLE);
         });
         return wrap;
     }
@@ -2910,6 +3129,20 @@ public class MainActivity extends Activity {
         spacer(page, 10);
     }
 
+    private LinearLayout pairRow(LinearLayout parent) {
+        LinearLayout row = new LinearLayout(this);
+        row.setOrientation(LinearLayout.HORIZONTAL);
+        for (int i = 0; i < 2; i++) {
+            LinearLayout col = column();
+            LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(0,
+                    ViewGroup.LayoutParams.WRAP_CONTENT, 1f);
+            lp.setMargins(i == 0 ? 0 : dp(4), 0, i == 0 ? dp(4) : 0, 0);
+            row.addView(col, lp);
+        }
+        parent.addView(row, matchWrap());
+        return row;
+    }
+
     private View buildEditor() {
         if (editing == null) editing = new Watch();
         fields.clear();
@@ -2932,17 +3165,22 @@ public class MainActivity extends Activity {
         page.addView(photo, matchWrap());
         spacer(page, 14);
 
-        field(page, "brand", "Marque", editing.brand, false, false);
-        field(page, "model", "Modèle", editing.model, false, false);
-        field(page, "reference", "Référence", editing.reference, false, false);
-        field(page, "yearEdition", "Année/édition", editing.yearEdition, false, false);
-        statusSpinner = spinner(page, "Statut",
+        LinearLayout secIdentity = column();
+        LinearLayout secMovement = column();
+        LinearLayout secDimensions = column();
+        LinearLayout secPurchase = column();
+        LinearLayout secNotes = column();
+        field(secIdentity, "brand", "Marque", editing.brand, false, false);
+        field(secIdentity, "model", "Modèle", editing.model, false, false);
+        field(secIdentity, "reference", "Référence", editing.reference, false, false);
+        field(secIdentity, "yearEdition", "Année/édition", editing.yearEdition, false, false);
+        statusSpinner = spinner(secIdentity, "Statut",
                 new String[]{"Possédée", "Vendue/perdue", "Au coffre/prêtée", "Prêt/test", "Wishlist"}, editing.status);
-        movementSpinner = spinner(page, "Type de mouvement",
+        movementSpinner = spinner(secMovement, "Type de mouvement",
                 new String[]{"À définir", "Automatique", "Manuelle", "Quartz", "Solaire"},
                 editing.movementType);
-        field(page, "calibre", "Calibre / mouvement (texte libre)", editing.calibre, false, false);
-        field(page, "powerReserve", "Réserve de marche (heures)", editing.powerReserve, true, false);
+        field(secMovement, "calibre", "Calibre", editing.calibre, false, false);
+        field(secMovement, "powerReserve", "Réserve (h)", editing.powerReserve, true, false);
         String[] typeOptions = {"Diver", "Dress", "Chrono", "GMT",
                 "Field", "Pilote", "Racing", "GADA", "Sport chic", "Vintage",
                 "Squelette"};
@@ -2951,7 +3189,7 @@ public class MainActivity extends Activity {
         if (editingTypes.isEmpty() && !editing.watchType.isEmpty()) {
             editingTypes.add(editing.watchType);
         }
-        page.addView(text("Types (combinables)", 12, GOLD, true));
+        secIdentity.addView(text("Types (combinables)", 12, GOLD, true));
         LinearLayout typeGrid = column();
         for (int r = 0; r < typeOptions.length; r += 3) {
             LinearLayout row = new LinearLayout(this);
@@ -2977,37 +3215,47 @@ public class MainActivity extends Activity {
             }
             typeGrid.addView(row, matchWrap());
         }
-        page.addView(typeGrid, matchWrap());
-        spacer(page, 6);
+        secIdentity.addView(typeGrid, matchWrap());
+        spacer(secIdentity, 6);
         List<String> customTypes = new ArrayList<>();
         for (String t : editingTypes) {
             boolean known = false;
             for (String o : typeOptions) if (o.equals(t)) known = true;
             if (!known) customTypes.add(t);
         }
-        field(page, "watchTypeOther", "Autre type (séparés par ; ou ,)",
+        field(secIdentity, "watchTypeOther", "Autre type",
                 String.join("; ", customTypes), false, false);
-        countryField(page, editing.nationalities.isEmpty()
+        countryField(secIdentity, editing.nationalities.isEmpty()
                 ? editing.nationality : String.join("; ", editing.nationalities));
-        field(page, "tags", "Tags (au kilomètre, séparés par ; ou , ex. titanium;solaire)",
+        field(secNotes, "tags", "Tags",
                 String.join(", ", editing.tags), false, false);
-        field(page, "diameter", "Diamètre ou largeur x hauteur (mm, ex. 34x42)", editing.diameter, false, false);
-        field(page, "lugToLug", "Cornes à cornes (mm)", editing.lugToLug, true, false);
-        field(page, "thickness", "Épaisseur (mm)", editing.thickness, true, false);
-        field(page, "lugWidth", "Entrecorne (mm)", editing.lugWidth, true, false);
-        field(page, "waterResistance", "Étanchéité (ex. 100 m / 10 ATM)", editing.waterResistance, false, false);
-        field(page, "purchaseDate", "Date d’achat (JJ/MM/AAAA)", editing.purchaseDate, false, false);
-        field(page, "purchasePrice", "Prix d’achat (€)", editing.purchasePrice, true, false);
-        field(page, "seller", "Vendeur", editing.seller, false, false);
-        field(page, "saleDate", "Date de vente (JJ/MM/AAAA)", editing.saleDate, false, false);
-        field(page, "salePrice", "Prix de vente (€)", editing.salePrice, true, false);
-        field(page, "buyer", "Acheteur", editing.buyer, false, false);
-        field(page, "returnDate", "Date de retour prêt/test (JJ/MM/AAAA)", editing.returnDate, false, false);
-        field(page, "warrantyEnd", "Fin de garantie (JJ/MM/AAAA)", editing.warrantyEnd, false, false);
-        field(page, "serviceDate", "Prochaine révision (JJ/MM/AAAA)", editing.serviceDate, false, false);
-        field(page, "serial", "Numéro de série (masqué sur la fiche)", editing.serial, false, false);
-        field(page, "notes", "Notes", editing.notes, false, true);
+        LinearLayout dimRow0 = pairRow(secDimensions);
+        field((LinearLayout) dimRow0.getChildAt(0), "diameter", "Diamètre (mm)", editing.diameter, false, false);
+        field((LinearLayout) dimRow0.getChildAt(1), "waterResistance", "Étanchéité", editing.waterResistance, false, false);
+        LinearLayout dimRow1 = pairRow(secDimensions);
+        field((LinearLayout) dimRow1.getChildAt(0), "lugToLug", "Cornes à cornes (mm)", editing.lugToLug, true, false);
+        field((LinearLayout) dimRow1.getChildAt(1), "thickness", "Épaisseur (mm)", editing.thickness, true, false);
+        LinearLayout dimRow2 = pairRow(secDimensions);
+        field((LinearLayout) dimRow2.getChildAt(0), "lugWidth", "Entrecorne (mm)", editing.lugWidth, true, false);
+        LinearLayout purRow1 = pairRow(secPurchase);
+        field((LinearLayout) purRow1.getChildAt(0), "purchaseDate", "Date d’achat", editing.purchaseDate, false, false);
+        field((LinearLayout) purRow1.getChildAt(1), "purchasePrice", "Prix d’achat (€)", editing.purchasePrice, true, false);
+        field(secPurchase, "seller", "Vendeur", editing.seller, false, false);
+        LinearLayout purRow2 = pairRow(secPurchase);
+        field((LinearLayout) purRow2.getChildAt(0), "saleDate", "Date de vente", editing.saleDate, false, false);
+        field((LinearLayout) purRow2.getChildAt(1), "salePrice", "Prix de vente (€)", editing.salePrice, true, false);
+        field(secPurchase, "buyer", "Acheteur", editing.buyer, false, false);
+        field(secPurchase, "returnDate", "Retour prêt/test", editing.returnDate, false, false);
+        field(secPurchase, "warrantyEnd", "Fin de garantie", editing.warrantyEnd, false, false);
+        field(secPurchase, "serviceDate", "Prochaine révision", editing.serviceDate, false, false);
+        field(secPurchase, "serial", "N° de série", editing.serial, false, false);
+        field(secNotes, "notes", "Notes", editing.notes, false, true);
 
+        accordion(page, "Identité", "", true, secIdentity);
+        accordion(page, "Dimensions", "", false, secDimensions);
+        accordion(page, "Mouvement", "", false, secMovement);
+        accordion(page, "Achat / vente", "", false, secPurchase);
+        accordion(page, "Tags et notes", "", false, secNotes);
         Runnable saveAction = () -> {
             harvestEditor();
             if (editing.brand.trim().isEmpty() && editing.model.trim().isEmpty()) {
@@ -4286,6 +4534,9 @@ public class MainActivity extends Activity {
         spacer(page, 8);
         LinearLayout shownRow = new LinearLayout(this);
         shownRow.setOrientation(LinearLayout.HORIZONTAL);
+        shownRow.setBackground(rounded(SURFACE, BORDER, 999));
+        shownRow.setPadding(dp(6), dp(6), dp(6), dp(6));
+        shownRow.setElevation(dp(6));
         TextView shownChip = text("Stats affichées", 13, TEXT2, true);
         shownChip.setGravity(Gravity.CENTER);
         shownChip.setPadding(dp(6), dp(7), dp(6), dp(7));
@@ -4293,7 +4544,7 @@ public class MainActivity extends Activity {
         shownChip.setMaxLines(1);
         shownChip.setEllipsize(android.text.TextUtils.TruncateAt.END);
         shownChip.setAutoSizeTextTypeUniformWithConfiguration(dp(9), dp(14), dp(1), android.util.TypedValue.COMPLEX_UNIT_PX);
-        shownChip.setBackground(rounded(SURFACE, BORDER, 999));
+        shownChip.setBackground(rounded(SURFACE2, 0, 999));
         shownChip.setOnClickListener(v -> chooseStatsShown());
         shownRow.addView(shownChip, new LinearLayout.LayoutParams(0, dp(38), 1f));
         spacerH(shownRow, 10);
@@ -4315,7 +4566,7 @@ public class MainActivity extends Activity {
         duelChip.setMaxLines(1);
         duelChip.setEllipsize(android.text.TextUtils.TruncateAt.END);
         duelChip.setAutoSizeTextTypeUniformWithConfiguration(dp(9), dp(14), dp(1), android.util.TypedValue.COMPLEX_UNIT_PX);
-        duelChip.setBackground(rounded(SURFACE, GOLD, 999));
+        duelChip.setBackground(rounded(SURFACE2, 0, 999));
         duelChip.setOnClickListener(v -> createDuel());
         shownRow.addView(duelChip, new LinearLayout.LayoutParams(0, dp(38), 0.6f));
         page.addView(shownRow, matchWrap());
@@ -4984,8 +5235,15 @@ public class MainActivity extends Activity {
             period.getLocationOnScreen(loc);
             int[] rootLoc = new int[2];
             wrap.getLocationOnScreen(rootLoc);
-            stickyPeriod.setVisibility(loc[1] - rootLoc[1] < insetTop + dp(8)
-                    ? View.VISIBLE : View.GONE);
+            int dist = loc[1] - rootLoc[1] - (insetTop + dp(8));
+            float zone = Math.max(dp(90), wrap.getHeight() * 0.15f);
+            float prog = Math.max(0f, Math.min(1f, 1f - dist / zone));
+            period.setPivotX(0f);
+            float ratio = period.getWidth() > 0
+                    ? (float) (period.getWidth() - dp(52)) / period.getWidth() : 0.86f;
+            period.setScaleX(1f - (1f - ratio) * prog);
+            stickyPeriod.setVisibility(dist < 0 ? View.VISIBLE : View.GONE);
+            period.setVisibility(dist < 0 ? View.INVISIBLE : View.VISIBLE);
         };
         sv.getViewTreeObserver().addOnScrollChangedListener(updateSticky::run);
         wrap.post(updateSticky);
@@ -5846,7 +6104,7 @@ public class MainActivity extends Activity {
         about.setClickable(true);
         about.setOnClickListener(v -> showAbout());
         about.addView(text("À propos", 16, TEXT, true));
-        about.addView(text("Watch Drawer 1.8.5 · Your collection, enhanced\n"
+        about.addView(text("Watch Drawer 2.0.0 · Your collection, enhanced\n"
                 + "Toucher pour rejouer l’animation et lire le manifesto.",
                 13, TEXT2, false));
         page.addView(about, matchWrap());
