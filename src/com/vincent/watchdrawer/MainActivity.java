@@ -55,7 +55,7 @@ import java.util.Locale;
 import java.util.Map;
 
 /**
- * Watch Drawer 2.0.7 — tiroir, fiche, calendrier, stats.
+ * Watch Drawer 2.2.4 — tiroir, fiche, calendrier, stats.
  * UI 100 % programmatique, aucune dépendance, données 100 % locales.
  * Photos et documents référencés (URI persistante), jamais copiés.
  */
@@ -670,6 +670,7 @@ public class MainActivity extends Activity {
     private FrameLayout content;
     private LinearLayout navBar;
     private boolean navForwarding;
+    private Map<String, View> currentStatCards = new HashMap<>();
     private float navDownX; private boolean navDragging;
     private View gearView;
 
@@ -903,19 +904,20 @@ public class MainActivity extends Activity {
             splash.setOnClickListener(v -> finish.run());
             android.animation.ValueAnimator anim =
                     android.animation.ValueAnimator.ofFloat(0f, 1f);
-            anim.setDuration(1700);
+            anim.setDuration(2200);
             anim.addUpdateListener(a -> {
                 prog[0] = (float) a.getAnimatedValue();
                 logo.invalidate();
                 float tp = Math.max(0f, Math.min(1f, (prog[0] - 0.30f) / 0.45f));
                 name.setText(title.substring(0, Math.round(title.length() * tp)));
                 float gp = Math.max(0f, Math.min(1f, (prog[0] - 0.62f) / 0.36f));
-                tagline.setText(tag.substring(0, Math.round(tag.length() * gp)));
+                tagline.setText(tag);
+                tagline.setAlpha(gp < 0.75f ? 0f : Math.min(1f, (gp - 0.75f) / 0.14f));
                 line.setScaleX(Math.max(0.01f, gp));
             });
             anim.addListener(new android.animation.AnimatorListenerAdapter() {
                 @Override public void onAnimationEnd(android.animation.Animator a) {
-                    splash.postDelayed(finish, 120);
+                    splash.postDelayed(finish, 200);
                 }
             });
             anim.start();
@@ -928,7 +930,7 @@ public class MainActivity extends Activity {
     private void showAbout() {
         showLanding(() -> {
             LinearLayout body = column();
-            body.addView(text("Watch Drawer 2.0.7", 17, TEXT, true));
+            body.addView(text("Watch Drawer 2.2.4", 17, TEXT, true));
             spacer(body, 6);
             body.addView(text("Créateur : Vincent, passionné d’horlogerie, non-développeur. "
                     + "Application codée par une IA exécutant sa vision, testée version "
@@ -1456,6 +1458,9 @@ public class MainActivity extends Activity {
             iv.setScaleX(w.cropScale); iv.setScaleY(w.cropScale);
             iv.setTranslationX(w.cropX); iv.setTranslationY(w.cropY);
             iv.setOnLongClickListener(v -> { cropDialog(w); return true; });
+            if (heightDp < 120) iv.setOnClickListener(v -> {
+                selectedWatchId = w.id; show("fiche");
+            });
             iv.setBackground(rounded(SURFACE2, 0, 16));
             iv.setClipToOutline(true);
             box.addView(iv, new FrameLayout.LayoutParams(
@@ -1975,7 +1980,11 @@ public class MainActivity extends Activity {
             checked[i] = w.boxId.equals(boxId);
         }
         new Dlg().setTitle(boxId.isEmpty() ? "Montres sans boîte" : store.boxName(boxId))
-                .setMultiChoiceItems(labels, checked, (d, which, isChecked) -> checked[which] = isChecked)
+                .setMultiChoiceItems(labels, checked,  (d, which, isChecked) -> {
+                    int count = 0; for (boolean c : checked) if (c) count++;
+                    if (isChecked && count >= 2) { toast("Deux stats max par export"); return; }
+                    checked[which] = isChecked;
+                })
                 .setNegativeButton("Annuler", null)
                 .setPositiveButton("Enregistrer", (d, which) -> {
                     for (int i = 0; i < store.watches.size(); i++) {
@@ -4657,7 +4666,210 @@ public class MainActivity extends Activity {
         return period;
     }
 
-    void shareStatsCard() {
+    void exportStatMenu() {
+        String[] labels = {"Rotation", "Coût par porté", "Par mouvement",
+                "Par boîte", "Par tag", "Elles prennent la poussière"};
+        boolean[] checked = new boolean[labels.length];
+        LinearLayout box = column();
+        java.util.List<TextView> rows = new ArrayList<>();
+        Runnable refresh = () -> {
+            int count = 0; for (boolean c : checked) if (c) count++;
+            for (int i = 0; i < rows.size(); i++) {
+                boolean blocked = !checked[i] && count >= 2;
+                rows.get(i).setAlpha(blocked ? 0.35f : 1f);
+                rows.get(i).setEnabled(!blocked);
+            }
+        };
+        for (int i = 0; i < labels.length; i++) {
+            final int idx = i;
+            TextView row = text("☐  " + labels[i], 16, TEXT, false);
+            row.setPadding(dp(14), dp(12), dp(14), dp(12));
+            row.setBackground(rounded(SURFACE2, BORDER, 16));
+            row.setOnClickListener(v -> {
+                int count = 0; for (boolean c : checked) if (c) count++;
+                if (!checked[idx] && count >= 2) return;
+                checked[idx] = !checked[idx];
+                row.setText((checked[idx] ? "☑  " : "☐  ") + labels[idx]);
+                refresh.run();
+            });
+            rows.add(row); box.addView(row, matchWrap()); spacer(box, 8);
+        }
+        new Dlg().setTitle("Export stat").setView(box)
+                .setPositiveButton("Prévisualiser", (d, which) -> {
+                    java.util.List<String> sel = new ArrayList<>();
+                    for (int i = 0; i < labels.length; i++) if (checked[i]) sel.add(labels[i]);
+                    if (sel.isEmpty()) sel.add(labels[0]);
+                    previewExport(sel);
+                }).show();
+    }
+
+    void previewExport(java.util.List<String> titles) {
+        LinearLayout box = column();
+        box.addView(text(String.join(" · ", titles), 15, TEXT, true));
+        box.addView(text("Aperçu : encadré(s) stat, logo Watch Drawer en haut, "
+                + "date et tagline en bas. Enregistrement dans Pictures/WatchDrawer.", 13, TEXT2, false));
+        LinearLayout chips = new LinearLayout(this);
+        chips.setOrientation(LinearLayout.HORIZONTAL);
+        View saveChip = new View(this) {
+            @Override protected void onDraw(Canvas canvas) {
+                Paint pp = new Paint(Paint.ANTI_ALIAS_FLAG);
+                pp.setStyle(Paint.Style.STROKE); pp.setStrokeWidth(dp(2));
+                pp.setStrokeCap(Paint.Cap.ROUND); pp.setColor(TEXT);
+                float w = getWidth(), h = getHeight();
+                float x = w * 0.22f, y = h * 0.18f, sz = w * 0.56f;
+                android.graphics.Path body = new android.graphics.Path();
+                body.moveTo(x, y); body.lineTo(x + sz * 0.78f, y);
+                body.lineTo(x + sz, y + sz * 0.22f); body.lineTo(x + sz, y + sz);
+                body.lineTo(x, y + sz); body.close();
+                canvas.drawPath(body, pp);
+                canvas.drawRect(x + sz * 0.22f, y, x + sz * 0.68f, y + sz * 0.34f, pp);
+                canvas.drawRect(x + sz * 0.18f, y + sz * 0.58f, x + sz * 0.82f, y + sz, pp);
+            }
+        };
+        
+        
+        
+        NavIconView trashChip = new NavIconView(this, NavIconView.TRASH, 0xFFD92D20, Math.max(2f, dp(2)));
+        
+        
+        
+        FrameLayout saveWrap = new FrameLayout(this);
+        saveWrap.setBackground(roundedStroke(SURFACE, BORDER, 999, 1));
+        saveWrap.addView(saveChip, new FrameLayout.LayoutParams(dp(40), dp(40), Gravity.CENTER));
+        chips.addView(saveWrap, new LinearLayout.LayoutParams(0, dp(52), 1f));
+        spacerH(chips, 12);
+        FrameLayout trashWrap = new FrameLayout(this);
+        trashWrap.setBackground(roundedStroke(SURFACE, BORDER, 999, 1));
+        trashWrap.addView(trashChip, new FrameLayout.LayoutParams(dp(40), dp(40), Gravity.CENTER));
+        chips.addView(trashWrap, new LinearLayout.LayoutParams(0, dp(52), 1f));
+        spacer(box, 10); box.addView(chips, matchWrap());
+        Dlg dlg = new Dlg().setTitle("Export stat").setView(box);
+        saveWrap.setOnClickListener(v -> { dlg.dismiss(); shareStatsCards(titles); });
+        trashWrap.setOnClickListener(v -> dlg.dismiss());
+        dlg.show();
+    }
+
+    void shareStatsCards(java.util.List<String> titles) {
+        // Une seule fiche regroupant toutes les stats sélectionnées
+        try {
+            java.util.List<Bitmap> shots = new ArrayList<>();
+            int totalH = 300;
+            for (String title : titles) {
+                String key = title.equals("Rotation") ? "rotation"
+                        : title.equals("Coût par porté") ? "cost"
+                        : title.equals("Par mouvement") ? "movement"
+                        : title.equals("Par boîte") ? "box"
+                        : title.equals("Par tag") ? "tag" : "dust";
+                View v = currentStatCards.get(key);
+                if (v == null || v.getWidth() == 0) continue;
+                Bitmap shot = Bitmap.createBitmap(v.getWidth(), v.getHeight(),
+                        Bitmap.Config.ARGB_8888);
+                v.draw(new Canvas(shot));
+                shots.add(shot);
+                totalH += shot.getHeight() * 1080 / Math.max(1, shot.getWidth()) + 24;
+            }
+            boolean landscape = shots.size() == 2;
+            int outW = landscape ? 1920 : 1080;
+            int maxShotH = 0;
+            for (Bitmap shot : shots) maxShotH = Math.max(maxShotH,
+                    shot.getHeight() * 920 / Math.max(1, shot.getWidth()));
+            int outH = landscape ? 210 + maxShotH + 90 : totalH;
+            Bitmap outBmp = Bitmap.createBitmap(outW, outH, Bitmap.Config.ARGB_8888);
+            Canvas oc = new Canvas(outBmp); Paint op = new Paint(Paint.ANTI_ALIAS_FLAG);
+            op.setColor(BG); oc.drawRect(0, 0, outW, outH, op);
+            // Vrai logo : cadran sombre + tiroir havane + poignée cuivre
+            op.setColor(0xFF241A12); oc.drawCircle(90, 78, 48, op);
+            op.setStyle(Paint.Style.STROKE); op.setStrokeWidth(7); op.setColor(0xFFFFF7E8);
+            oc.drawCircle(90, 78, 48, op);
+            oc.drawLine(90, 78, 68, 50, op); oc.drawLine(90, 78, 118, 68, op);
+            op.setStyle(Paint.Style.FILL); op.setColor(0xFFD98A5F);
+            oc.drawCircle(90, 78, 8, op);
+            op.setColor(0xFF37291B);
+            oc.drawRoundRect(32, 116, 148, 168, 16, 16, op);
+            op.setColor(0xFFD98A5F);
+            oc.drawRoundRect(64, 136, 116, 150, 7, 7, op);
+            op.setColor(TEXT); op.setTextSize(72); op.setFakeBoldText(false);
+            oc.drawText("Watch Drawer", 180, 125, op);
+            int y = 210;
+            if (landscape) {
+                for (int i = 0; i < shots.size(); i++) {
+                    Bitmap shot = shots.get(i);
+                    int h = shot.getHeight() * 920 / Math.max(1, shot.getWidth());
+                    oc.drawBitmap(shot, null, new android.graphics.RectF(
+                            20 + i * 960, y, 940 + i * 960, y + h), op);
+                }
+            } else {
+                for (Bitmap shot : shots) {
+                    int h = shot.getHeight() * 1080 / Math.max(1, shot.getWidth());
+                    oc.drawBitmap(shot, null, new android.graphics.RectF(0, y, 1080, y + h), op);
+                    y += h + 24;
+                }
+            }
+            op.setColor(TEXT2); op.setTextSize(34); op.setFakeBoldText(false);
+            oc.drawText(LocalDate.now().toString() + " · Your collection, enhanced", 40, outH - 30, op);
+            android.content.ContentValues cv = new android.content.ContentValues();
+            cv.put(android.provider.MediaStore.Images.Media.DISPLAY_NAME, "watch-drawer-stats.png");
+            cv.put(android.provider.MediaStore.Images.Media.MIME_TYPE, "image/png");
+            cv.put(android.provider.MediaStore.Images.Media.RELATIVE_PATH, "Pictures/WatchDrawer");
+            android.net.Uri uri = getContentResolver().insert(
+                    android.provider.MediaStore.Images.Media.EXTERNAL_CONTENT_URI, cv);
+            if (uri != null) {
+                java.io.OutputStream os = getContentResolver().openOutputStream(uri);
+                outBmp.compress(Bitmap.CompressFormat.PNG, 100, os); os.close();
+                toast("Stats sauvegardées dans Pictures/WatchDrawer");
+            }
+        } catch (Exception ex) { toast("Export impossible"); }
+    }
+
+    void shareStatsCard(String statTitle) {
+        // Export = fiche stat de l'appli telle quelle, logo + date + tagline
+        try {
+            String key = statTitle.equals("Rotation") ? "rotation"
+                    : statTitle.equals("Coût par porté") ? "cost"
+                    : statTitle.equals("Par mouvement") ? "movement"
+                    : statTitle.equals("Par boîte") ? "box"
+                    : statTitle.equals("Par tag") ? "tag" : "dust";
+            View pageView = currentStatCards.get(key);
+            if (pageView == null) pageView = content.getChildAt(0);
+            Bitmap shot = Bitmap.createBitmap(Math.max(1, pageView.getWidth()),
+                    Math.max(1, pageView.getHeight()), Bitmap.Config.ARGB_8888);
+            pageView.draw(new Canvas(shot));
+            int W = 1080, H = shot.getHeight() * W / Math.max(1, shot.getWidth()) + 220;
+            Bitmap outBmp = Bitmap.createBitmap(W, H, Bitmap.Config.ARGB_8888);
+            Canvas oc = new Canvas(outBmp); Paint op = new Paint(Paint.ANTI_ALIAS_FLAG);
+            op.setColor(BG); oc.drawRect(0, 0, W, H, op);
+            // Vrai logo : cadran sombre + tiroir havane + poignée cuivre
+            op.setColor(0xFF241A12); oc.drawCircle(90, 78, 48, op);
+            op.setStyle(Paint.Style.STROKE); op.setStrokeWidth(7); op.setColor(0xFFFFF7E8);
+            oc.drawCircle(90, 78, 48, op);
+            oc.drawLine(90, 78, 68, 50, op); oc.drawLine(90, 78, 118, 68, op);
+            op.setStyle(Paint.Style.FILL); op.setColor(0xFFD98A5F);
+            oc.drawCircle(90, 78, 8, op);
+            op.setColor(0xFF37291B);
+            oc.drawRoundRect(32, 116, 148, 168, 16, 16, op);
+            op.setColor(0xFFD98A5F);
+            oc.drawRoundRect(64, 136, 116, 150, 7, 7, op);
+            op.setColor(GOLD); op.setTextSize(44);
+            oc.drawText("Watch Drawer · " + statTitle, 140, 95, op);
+            oc.drawBitmap(shot, null, new android.graphics.RectF(0, 140, W, H - 80), op);
+            op.setColor(TEXT2); op.setTextSize(34); op.setFakeBoldText(false);
+            oc.drawText(LocalDate.now().toString() + " · Your collection, enhanced", 40, H - 30, op);
+            android.content.ContentValues cv2 = new android.content.ContentValues();
+            cv2.put(android.provider.MediaStore.Images.Media.DISPLAY_NAME, "watch-drawer-stat.png");
+            cv2.put(android.provider.MediaStore.Images.Media.MIME_TYPE, "image/png");
+            cv2.put(android.provider.MediaStore.Images.Media.RELATIVE_PATH, "Pictures/WatchDrawer");
+            android.net.Uri uri2 = getContentResolver().insert(
+                    android.provider.MediaStore.Images.Media.EXTERNAL_CONTENT_URI, cv2);
+            if (uri2 != null) {
+                java.io.OutputStream os = getContentResolver().openOutputStream(uri2);
+                outBmp.compress(Bitmap.CompressFormat.PNG, 100, os); os.close();
+                toast("Stat sauvegardée dans ta galerie");
+            }
+            return;
+        } catch (Exception ex) { toast("Export impossible"); return; }
+    }
+
+    void shareStatsCardOld(String statTitle) {
         Map<String, Double> per = new HashMap<>();
         LocalDate now = LocalDate.now();
         for (Map.Entry<String, WearDay> e : store.wear.entrySet()) {
@@ -4676,15 +4888,24 @@ public class MainActivity extends Activity {
         Bitmap bmp = Bitmap.createBitmap(W, H, Bitmap.Config.ARGB_8888);
         Canvas c = new Canvas(bmp); Paint paint = new Paint(Paint.ANTI_ALIAS_FLAG);
         paint.setColor(BG); c.drawRect(0, 0, W, H, paint);
+        paint.setColor(SURFACE); c.drawRoundRect(36, 36, W - 36, H - 36, 48, 48, paint);
+        paint.setColor(GOLD); c.drawRoundRect(70, 170, 330, 182, 6, 6, paint);
         paint.setColor(GOLD); paint.setTextSize(64); paint.setFakeBoldText(true);
-        c.drawText("TOP 3 ROTATION", 70, 130, paint);
+        paint.setColor(GOLD); c.drawCircle(105, 105, 42, paint);
+        paint.setColor(TEXT); paint.setTextSize(36); c.drawText("WD", 82, 118, paint);
+        paint.setColor(GOLD); paint.setTextSize(54);
+        c.drawText(statTitle.toUpperCase(loc()), 180, 125, paint);
         int[] heights = {520, 400, 300};
         for (int i = 0; i < Math.min(3, sorted.size()); i++) {
             Watch w = store.byId(sorted.get(i).getKey());
             int x = 70 + i * 330; int top = 1150 - heights[i];
             Bitmap photo = w == null ? null : loadThumb(w.photoUri);
-            if (photo != null) c.drawBitmap(photo, null,
-                    new android.graphics.RectF(x, top - 300, x + 290, top - 10), paint);
+            if (photo != null) {
+                float ratio = Math.min(290f / photo.getWidth(), 290f / photo.getHeight());
+                float pw = photo.getWidth() * ratio, ph = photo.getHeight() * ratio;
+                c.drawBitmap(photo, null, new android.graphics.RectF(
+                        x + (290 - pw) / 2, top - 10 - ph, x + (290 + pw) / 2, top - 10), paint);
+            }
             paint.setColor(i == 0 ? GOLD : SURFACE2);
             c.drawRoundRect(x, top, x + 290, 1150, 28, 28, paint);
             paint.setColor(TEXT); paint.setTextSize(54);
@@ -4705,11 +4926,7 @@ public class MainActivity extends Activity {
             if (uri != null) {
                 java.io.OutputStream out = getContentResolver().openOutputStream(uri);
                 bmp.compress(Bitmap.CompressFormat.PNG, 100, out); out.close();
-                Intent send = new Intent(Intent.ACTION_SEND);
-                send.setType("image/png");
-                send.putExtra(Intent.EXTRA_STREAM, uri);
-                send.addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION);
-                startActivity(Intent.createChooser(send, tr("Partager une carte stats")));
+                toast("Carte sauvegardée dans ta galerie");
             }
         } catch (Exception ex) { toast("Partage impossible"); }
     }
@@ -4773,15 +4990,16 @@ public class MainActivity extends Activity {
         shownRow.addView(duelChip, new LinearLayout.LayoutParams(0, dp(38), 0.6f));
         page.addView(shownRow, matchWrap());
         spacer(page, 6);
-        TextView shareChip = text("Partager une carte stats", 13, GOLD, true);
+        TextView shareChip = text("Export stat", 13, GOLD, true);
         shareChip.setGravity(Gravity.CENTER);
         shareChip.setPadding(dp(12), dp(9), dp(12), dp(9));
         shareChip.setBackground(rounded(SURFACE, GOLD, 999));
-        shareChip.setOnClickListener(v -> shareStatsCard());
+        shareChip.setOnClickListener(v -> exportStatMenu());
         page.addView(shareChip, matchWrap());
         spacer(page, 6); // écart chips -> première stat : 6 dp, aucun spacer caché (cartes insérées plus bas)
 
         Map<String, View> statCards = new java.util.LinkedHashMap<>();
+        currentStatCards = statCards;
         // Jours portés dans la période
         LocalDate now = LocalDate.now();
         List<Map.Entry<LocalDate, Watch>> entries = new ArrayList<>();
@@ -6313,7 +6531,7 @@ public class MainActivity extends Activity {
         about.setClickable(true);
         about.setOnClickListener(v -> showAbout());
         about.addView(text("À propos", 16, TEXT, true));
-        about.addView(text("Watch Drawer 2.0.7 · Your collection, enhanced\n"
+        about.addView(text("Watch Drawer 2.2.4 · Your collection, enhanced\n"
                 + "Toucher pour rejouer l’animation et lire le manifesto.",
                 13, TEXT2, false));
         page.addView(about, matchWrap());
